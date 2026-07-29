@@ -38,5 +38,9 @@ module Backend
 
     # Don't generate system test files.
     config.generators.system_tests = nil
+
+    # 会員制サービスのため全応答を検索エンジンのインデックス対象外にする (ADR-027)。
+    # 静的ファイルは各環境の public_file_server.headers 側で同じヘッダを付与
+    config.action_dispatch.default_headers["X-Robots-Tag"] = "noindex"
   end
 end

@@ -374,3 +374,17 @@ upfgphoto（写真共有サービス, jQuery + Rails 4, 2013年頃）のフロ�
 4. **OGP の `og:image` はゲスト経路を流用**（クローラは認証できない）。共有リンク＝全員閲覧の意味と一致し、素の capability URL よりむしろ厳密（トークン紐付け＋範囲制限）。カバー画像が公開されるのは共有作成時のオーナー意図の範囲
 
 **Consequences:** 画像がアプリ経由になり CDN オフロードは失うが、local disk + Thruster 構成では実害なし。restricted/Ban/期限/trash が実体にも効くようになった。回帰テスト `spec/requests/api_photo_images_spec.rb`（非メンバー404・ゴミ箱・サブツリー外404 等）と OGP スペックが「JSON で見えない＝実体も取れない」を CI で常時固定する。フロントは URL 不透明利用のため改修不要。
+
+## ADR-027: サイト全体を検索エンジンのインデックス対象外にする（noindex）
+
+**Status:** 承認済み ｜ **Date:** 2026-07-28
+
+**Context:** 共有リンク（ADR-008）は URL を知る全員が閲覧できる capability であり、ブログ等に貼られれば Googlebot もクロールできる。しかも `/g/*` は OGP（フォルダ名・枚数・カバー画像）をサーバ側で焼き込むため（ADR-025/026）、検索エンジンにとってむしろインデックスしやすいページになっていた。`og:image` のゲスト画像配信口経由で写真そのものが Google 画像検索に載る経路もある。会員制サービスであり、どのページも検索結果に出る意味がない。
+
+**Decision:**
+1. **全 HTTP 応答に `X-Robots-Tag: noindex` を付与**する。コントローラ応答は `config.action_dispatch.default_headers`（application.rb）、Rails が直接配る静的ファイルは各環境の `config.public_file_server.headers` で付与。画像は HTML でなく meta タグが使えないため、ヘッダ方式が唯一の手段
+2. 保険として SPA の `index.html` にも `<meta name="robots" content="noindex">` を焼き込む（Rails を経由しない配信形態への備え）
+3. **robots.txt はあえて全許可のまま**にする。Disallow するとクローラが noindex を読めなくなり、外部リンクだけを根拠に「URL のみの検索結果」が残り得るため、クロールは許可して noindex を返すのが定石
+4. Discord/Twitter 等のリンクプレビュー（OGP 展開）は検索インデックスと無関係なので、共有リンクのチャット展開は従来どおり機能する
+
+**Consequences:** 共有リンクが第三者サイトに貼られても検索結果・画像検索には載らなくなる（既にインデックス済みの URL も再クロール時に除去される）。サービスを検索流入させたくなった場合はこの決定ごと見直す。回帰テストは `spec/requests/noindex_spec.rb`（共有ページ・ゲスト画像・API・静的ファイルの4経路）。
