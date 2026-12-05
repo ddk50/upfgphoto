@@ -24,6 +24,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { useSession } from "@/contexts/SessionContext"
 import { api, type AdminUser, type ApiUser, type PendingUser } from "@/lib/api"
+import { providerChips } from "@/lib/providers"
 import { cn } from "@/lib/utils"
 
 export function AdminUsersPage() {
@@ -327,17 +328,17 @@ function UserIdentity({ user, showId }: { user: AdminUser; showId?: boolean }) {
 function ProviderChips({ providers }: { providers: string[] }) {
   return (
     <div className="flex flex-wrap gap-1">
-      {providers.map((p) => (
+      {providerChips(providers).map((c) => (
         <span
-          key={p}
+          key={c.key}
           className={cn(
             "rounded px-1.5 py-0.5 text-[10px]",
-            p === "google_oauth2"
+            c.tone === "google"
               ? "bg-emerald-100 text-emerald-800"
               : "bg-muted text-muted-foreground",
           )}
         >
-          {p === "google_oauth2" ? "Google" : "Twitter (未移行)"}
+          {c.label}
         </span>
       ))}
     </div>
