@@ -2,6 +2,7 @@
 # 通常の更新は週 1 回、major / minor / patch をすべてまとめて ecosystem ごとに 1 PR。
 # 脆弱性の修正 (security updates) は見つかり次第、ecosystem ごとにまとめて 1 PR。
 # master にマージすると CI 通過後に本番へ自動デプロイされる (ci.yml の deploy ジョブ)
+# まとめた 1 つが壊れると全体がマージできないので、上流が未対応の major は ignore で見送る (対応したら外す)
 version: 2
 updates:
   - package-ecosystem: bundler
@@ -13,6 +14,10 @@ updates:
       timezone: Asia/Tokyo
     commit-message:
       prefix: "backend"
+    ignore:
+      # 2.x は ActiveStorage 8.1 の variant 処理が未対応 (NoMethodError で全サムネイル生成が壊れる。PR #11 の CI で検出)
+      - dependency-name: image_processing
+        update-types: ["version-update:semver-major"]
     groups:
       backend-security:
         applies-to: security-updates
@@ -30,6 +35,10 @@ updates:
       timezone: Asia/Tokyo
     commit-message:
       prefix: "frontend"
+    ignore:
+      # 7.x は typescript-eslint の peer 範囲外で npm ci が ERESOLVE になる (PR #12 の CI で検出)。対応したら外す
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
     groups:
       frontend-security:
         applies-to: security-updates
