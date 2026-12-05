@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { Link, Navigate } from "react-router-dom"
 import { toast } from "sonner"
 import {
+  AlertTriangle,
   Ban,
   CalendarClock,
   Check,
@@ -14,6 +15,7 @@ import {
   Shield,
   TimerOff,
   User as UserIcon,
+  UserPlus,
   X as XIcon,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
@@ -24,7 +26,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { useSession } from "@/contexts/SessionContext"
 import { api, type AdminUser, type ApiUser, type PendingUser } from "@/lib/api"
-import { providerChips } from "@/lib/providers"
+import { MIGRATION_LABEL, migrationStatus, type MigrationStatus } from "@/lib/providers"
 import { cn } from "@/lib/utils"
 
 export function AdminUsersPage() {
@@ -325,23 +327,24 @@ function UserIdentity({ user, showId }: { user: AdminUser; showId?: boolean }) {
   )
 }
 
+const MIGRATION_STYLE: Record<MigrationStatus, { className: string; Icon: typeof Check }> = {
+  migrated: { className: "bg-emerald-100 text-emerald-800", Icon: Check },
+  // 未移行は紐付け作業の対象なので一番目立たせる
+  pending: { className: "bg-amber-100 text-amber-900 ring-1 ring-amber-300 font-medium", Icon: AlertTriangle },
+  new: { className: "bg-sky-100 text-sky-800", Icon: UserPlus },
+}
+
 function ProviderChips({ providers }: { providers: string[] }) {
+  const status = migrationStatus(providers)
+  if (!status) return null
+  const { className, Icon } = MIGRATION_STYLE[status]
   return (
-    <div className="flex flex-wrap gap-1">
-      {providerChips(providers).map((c) => (
-        <span
-          key={c.key}
-          className={cn(
-            "rounded px-1.5 py-0.5 text-[10px]",
-            c.tone === "google"
-              ? "bg-emerald-100 text-emerald-800"
-              : "bg-muted text-muted-foreground",
-          )}
-        >
-          {c.label}
-        </span>
-      ))}
-    </div>
+    <span
+      className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px]", className)}
+    >
+      <Icon className="size-3" />
+      {MIGRATION_LABEL[status]}
+    </span>
   )
 }
 
