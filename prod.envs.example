@@ -12,6 +12,9 @@ DB_NAME=uprun_production
 GOOGLE_CLIENT_ID=CHANGE_ME
 GOOGLE_CLIENT_SECRET=CHANGE_ME
 
+# 任意: trash:purge の結果を投稿する Discord Webhook (ADR-022 追補)。未設定なら通知しない
+# DISCORD_WEBHOOK_URL=https://discord.com/api/webhooks/...
+
 # 任意 (既定値あり)
 # MAX_UPLOAD_MB=50
 # TRASH_RETENTION_DAYS=30

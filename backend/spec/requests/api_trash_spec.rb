@@ -116,5 +116,47 @@ RSpec.describe "ゴミ箱 (論理削除, ADR-022)" do
       expect(snapshot).to eq(expected)
       expect(Tag.exists?(tag.id)).to be true # タグ本体は他の写真が使っているので残る
     end
+
+    describe "Discord 通知 (ADR-022)" do
+      let!(:old_photo) do
+        Photo.create!(user: a, folder_path: "/x", file_name: "old.jpg", title: "old",
+                      taken_at: Time.current, deleted_at: 31.days.ago)
+      end
+
+      before { allow(DiscordNotifier).to receive(:post).and_return(true) }
+
+      it "成功時は削除対象件数と削除件数を 1 回だけ投稿する" do
+        Rake::Task["trash:purge"].execute
+
+        expect(DiscordNotifier).to have_received(:post).once
+        expect(DiscordNotifier).to have_received(:post).with(/完了 — 削除対象 1 件 \/ 完全削除 1 件/)
+      end
+
+      it "削除対象が無い日も「削除なし」を 1 回だけ投稿する" do
+        old_photo.update!(deleted_at: 1.day.ago)
+
+        Rake::Task["trash:purge"].execute
+
+        expect(DiscordNotifier).to have_received(:post).once
+        expect(DiscordNotifier).to have_received(:post).with(/削除対象 0 件 \(削除なし\)/)
+      end
+
+      it "途中で失敗したら失敗を 1 回だけ投稿し、例外は再送出する (cron に非ゼロ終了を返す)" do
+        allow(Photo).to receive(:lock).and_raise(RuntimeError, "disk full")
+
+        expect { Rake::Task["trash:purge"].execute }.to raise_error(RuntimeError, "disk full")
+        expect(DiscordNotifier).to have_received(:post).once
+        expect(DiscordNotifier).to have_received(:post).with(/失敗 — 削除対象 1 件のうち 0 件を削除.*disk full/)
+        expect(Photo.exists?(old_photo.id)).to be true
+      end
+
+      it "通知自体が失敗してもパージは成功扱い (DiscordNotifier は例外を出さない)" do
+        allow(DiscordNotifier).to receive(:post).and_call_original
+        allow(Net::HTTP).to receive(:start).and_raise(SocketError)
+
+        expect { Rake::Task["trash:purge"].execute }.not_to raise_error
+        expect(Photo.exists?(old_photo.id)).to be false
+      end
+    end
   end
 end
