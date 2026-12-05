@@ -1,7 +1,7 @@
-import { Globe, Link2, Lock } from "lucide-react"
 import type { EffectiveAccess } from "@/types"
 import { cn } from "@/lib/utils"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { ACCESS_MODE_ICON } from "@/components/access/modeIcons"
 
 type AccessBadgeProps = {
   access: EffectiveAccess
@@ -33,7 +33,7 @@ export function AccessBadge({
       ? `リンクを知っている人のみ閲覧可（${sourceLabel}で共有）`
       : "全員に公開"
 
-  const Icon = isRestricted ? Lock : isGuest ? Link2 : Globe
+  const Icon = ACCESS_MODE_ICON[access.mode]
 
   const colorClass = isRestricted
     ? "bg-amber-50 text-amber-800 ring-1 ring-amber-200"

@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom"
 import type { Photo } from "@/types"
-import { Calendar, Camera, Folder, Globe, Link2, Lock, Tag, UserCircle } from "lucide-react"
+import { Calendar, Camera, Folder, Link2, Tag, UserCircle } from "lucide-react"
+import { ACCESS_MODE_ICON } from "@/components/access/modeIcons"
 import { serializeTagsParam } from "@/lib/search"
 
 type PhotoMetaPanelProps = {
@@ -80,7 +81,7 @@ export function PhotoMetaPanel({ photo }: PhotoMetaPanelProps) {
 }
 
 function AccessRow({ mode }: { mode: "everyone" | "restricted" | "guest" }) {
-  const Icon = mode === "restricted" ? Lock : mode === "guest" ? Link2 : Globe
+  const Icon = ACCESS_MODE_ICON[mode]
   const text =
     mode === "restricted" ? "指定ユーザのみ閲覧可" : mode === "guest" ? "リンクで共有中" : "全員に公開"
   const className =

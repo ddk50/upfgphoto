@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { toast } from "sonner"
-import { AlertTriangle, Globe, Link2, Loader2, Lock, Users } from "lucide-react"
+import { AlertTriangle, Loader2 } from "lucide-react"
+import { ACCESS_MODE_ICON, INHERIT_ICON } from "@/components/access/modeIcons"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -145,7 +146,7 @@ export function AccessSettingsDialog({
                     value="inherit"
                     title={`親と同じ（${describeMode(view.parentEffective.mode, view.parentEffective.memberIds.length)}）`}
                     description={`継承元: ${view.parentEffective.source === "/" ? "ルート" : view.parentEffective.source}`}
-                    icon={<Users className="size-4 text-muted-foreground" />}
+                    icon={<INHERIT_ICON className="size-4 text-muted-foreground" />}
                     selected={mode === "inherit"}
                   />
                 )}
@@ -153,21 +154,21 @@ export function AccessSettingsDialog({
                   value="everyone"
                   title="全員に公開"
                   description="このフォルダ配下を全メンバーが閲覧可"
-                  icon={<Globe className="size-4 text-muted-foreground" />}
+                  icon={<ACCESS_MODE_ICON.everyone className="size-4 text-muted-foreground" />}
                   selected={mode === "everyone"}
                 />
                 <ModeRow
                   value="restricted"
                   title="指定ユーザのみ"
                   description="チェックを入れたユーザだけが閲覧可"
-                  icon={<Lock className="size-4 text-muted-foreground" />}
+                  icon={<ACCESS_MODE_ICON.restricted className="size-4 text-muted-foreground" />}
                   selected={mode === "restricted"}
                 />
                 <ModeRow
                   value="guest"
                   title="リンクで共有"
                   description="URLを知っている人なら誰でもアクセス可（ログイン不要）"
-                  icon={<Link2 className="size-4 text-muted-foreground" />}
+                  icon={<ACCESS_MODE_ICON.guest className="size-4 text-muted-foreground" />}
                   selected={mode === "guest"}
                 />
               </RadioGroup>
