@@ -1,0 +1,5 @@
+# MySQL コンテナ (compose.production.yaml の db) の初期化用。実物は db.envs (gitignore 済み)
+# 初回起動時 (ボリュームが空のとき) だけ読まれる。後から変えても既存 DB のパスワードは変わらない
+MYSQL_ROOT_PASSWORD=CHANGE_ME
+# prod.envs の DB_PASSWORD と同じ値
+MYSQL_PASSWORD=CHANGE_ME

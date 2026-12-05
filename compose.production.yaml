@@ -1,12 +1,12 @@
-# 本番用 compose (ADR-025 / docs/MIGRATION.md)
-# Rails アプリサーバのみ。TLS 終端と外部公開は手前の既設 nginx リバプロが担当し、
+# 本番用 compose (ADR-025 / ADR-028 / docs/MIGRATION.md)
+# Rails アプリ + MySQL。TLS 終端と外部公開は手前の既設 https-portal が担当し、
 # 共有の external ネットワーク経由で http://uprun_app:80 へプロキシする。
 # フロント JS も Rails が public/ から配信するため nginx コンテナは不要 (旧構成と違う点)。
-# MySQL はコンテナ外 (ホスト or 別サーバ)。接続情報は prod.envs で渡す。
+# MySQL は同じ compose 内のコンテナ (ADR-028)。internal ネットワークのみに置き、外部・web_network には出さない。
 #
 # 起動:   docker compose -f compose.production.yaml up -d --build
 # ETL:    docker compose -f compose.production.yaml run --rm app bin/rails etl:import ...
-#         (docs/MIGRATION.md §3。LEGACY_DB / LEGACY_DATA は /data 配下に置いて指定)
+#         (docs/MIGRATION.md §3。LEGACY_DB / LEGACY_DATA は /legacy 配下を指定)
 # パージ: ホスト cron から docker compose -f compose.production.yaml exec app bin/rails trash:purge
 services:
   app:
@@ -15,11 +15,18 @@ services:
     env_file: prod.envs            # gitignore 済み。prod.envs.example を参照
     environment:
       STORAGE_ROOT: /data/storage  # 写真実体 (ボリューム側)
+      DB_HOST: db
     volumes:
-      - ./data:/data               # 大容量ディスクに置くこと (写真 121GB+ と ETL 入力物)
+      - ./data:/data               # 大容量ディスクに置くこと (写真 121GB+)
       - ./log:/app/log
+      # ETL 入力 (旧 upfgphoto の db/ と data/)。読み取り専用。未設定なら空ディレクトリ
+      - ${LEGACY_ROOT:-./legacy}:/legacy:ro
     networks:
       - web_network
+      - internal
+    depends_on:
+      db:
+        condition: service_healthy
     restart: always
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost/up"]
@@ -27,6 +34,32 @@ services:
       timeout: 5s
       retries: 3
 
+  db:
+    image: mysql:8.4
+    container_name: uprun_db
+    env_file: db.envs              # gitignore 済み。db.envs.example を参照 (MYSQL_PASSWORD = prod.envs の DB_PASSWORD)
+    environment:
+      MYSQL_DATABASE: uprun_production
+      MYSQL_USER: uprun
+    # メモリ 4GB の VPS に他サービスと同居するためバッファを絞る (ADR-028)
+    command: ["--innodb-buffer-pool-size=256M", "--performance-schema=OFF"]
+    volumes:
+      - mysql-data:/var/lib/mysql
+    networks:
+      - internal
+    restart: always
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  mysql-data:
+
 networks:
   web_network:
-    external: true                 # 手前のリバースプロキシと共有する既存ネットワーク
+    external: true                 # 手前の https-portal と共有する既存ネットワーク
+  internal:                        # app <-> db 専用。外部から到達不可
+    internal: true

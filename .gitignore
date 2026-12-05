@@ -26,4 +26,7 @@ backups/
 
 # --- production deploy (compose.production.yaml) ---
 prod.envs
+db.envs
+/.env
 /log/
+/legacy/

@@ -277,7 +277,7 @@ upfgphoto（写真共有サービス, jQuery + Rails 4, 2013年頃）のフロ�
 
 ## ADR-021: 全環境 MySQL 8 統一とステージング構成
 
-**Status:** 承認済み ｜ **Date:** 2026-07-19 — ADR-020 実装記録の「SQLite」を production について変更
+**Status:** 承認済み ｜ **Date:** 2026-07-19 — ADR-020 実装記録の「SQLite」を production について変更（本番の MySQL 配置は ADR-028 で具体化）
 
 **Context:** production を MySQL に移行したいという要望（あわせて本番と同一のステージング環境を作る構想）。当初は dev/test を SQLite のまま残す案だったが、検証中に方言差による実バグが2つ出た: (1) MySQL の utf8mb4 デフォルト照合（accent/case-insensitive）で実データのタグ `nikonF5`/`NikonF5` が unique 衝突（SQLite では別物）(2) `LIKE ... ESCAPE '\'` が MySQL では構文エラー。**dev=SQLite は本番で起きるバグを隠す**ことが実証された。
 
@@ -388,3 +388,18 @@ upfgphoto（写真共有サービス, jQuery + Rails 4, 2013年頃）のフロ�
 4. Discord/Twitter 等のリンクプレビュー（OGP 展開）は検索インデックスと無関係なので、共有リンクのチャット展開は従来どおり機能する
 
 **Consequences:** 共有リンクが第三者サイトに貼られても検索結果・画像検索には載らなくなる（既にインデックス済みの URL も再クロール時に除去される）。サービスを検索流入させたくなった場合はこの決定ごと見直す。回帰テストは `spec/requests/noindex_spec.rb`（共有ページ・ゲスト画像・API・静的ファイルの4経路）。
+
+## ADR-028: 本番は既設 VPS (takaha.si) に同居、MySQL も同じ compose のコンテナで動かす
+
+**Status:** 承認済み ｜ **Date:** 2026-12-05 — ADR-021 / ADR-025 の「MySQL はコンテナ外」「手前の既設 nginx リバプロ」を本番について具体化
+
+**Context:** 本番サーバの設置場所が未定だった（MIGRATION.md TBD）。旧 upfgphoto が稼働していた VPS takaha.si（Ubuntu 22.04 / メモリ 3.8GB / ディスク 390GB）には、ほかに takaha.si・thethirdofmay.jp・comiket 系のサイトが同居しており、前段は `steveltn/https-portal`（TLS 終端・Let's Encrypt 自動更新）が `web_network` 経由で各アプリへプロキシしている。サーバ上に MySQL は無い。旧構成は https-portal → nginx → puma の二段プロキシだった。
+
+**Decision:**
+1. **本番は takaha.si に同居**させる。配置は `~/repos/uprun`（GitHub から clone）、前段は既設の https-portal（`DOMAINS` に `uprun.upfg.net -> http://uprun_app:80`）。**nginx コンテナは挟まない**（https-portal → uprun_app。コンテナ内の Thruster → Puma は ADR-025 のとおり同一コンテナ内の部品）
+2. **MySQL 8.4 は `compose.production.yaml` の `db` サービス**として同じ compose で管理する。`internal: true` の専用ネットワークにのみ置き、ポートは公開しない（app だけが `web_network` と `internal` の両方に参加）。データは名前付きボリューム `mysql-data`
+3. メモリ 3.8GB に他サービスと同居するため `innodb_buffer_pool_size=256M`、performance_schema は無効。データ量（数万行）に対して十分
+4. 資格情報は `prod.envs`（アプリ）と `db.envs`（MySQL 初期化）に分け、どちらも gitignore。app コンテナに MySQL root パスワードを渡さない
+5. ETL 入力（旧 `db/production.sqlite3` と `data/prod/`）は旧ディレクトリを `/legacy` に**読み取り専用**でマウントして直接読む（コピーしない。`.env` の `LEGACY_ROOT` で指定）
+
+**Consequences:** 新規サーバ・マネージド DB の費用が要らず、TLS も既設 https-portal に乗るだけで済む。代償として DB とアプリが同一ホストの単一障害点になり、DB バックアップは自前で取る必要がある（`mysqldump` を cron 化するのが次の課題）。ETL は写真を ActiveStorage へコピーするため一時的に約 121GB を二重に持つ。旧 `data/prod` は D: 側にバックアップ（`/mnt/d/uprun_backup`）を取ったうえで、安定稼働の確認後に削除してよい。

@@ -2,9 +2,8 @@
 RAILS_ENV=production
 SECRET_KEY_BASE=CHANGE_ME
 
-# MySQL (コンテナ外)。ホスト上の MySQL なら DB_HOST=host.docker.internal 等
-DB_HOST=CHANGE_ME
-DB_PORT=3306
+# MySQL (compose 内の db コンテナ, ADR-028)。DB_HOST は compose が db に設定する
+# DB_PASSWORD は db.envs の MYSQL_PASSWORD と同じ値にすること
 DB_USERNAME=uprun
 DB_PASSWORD=CHANGE_ME
 DB_NAME=uprun_production
