@@ -37,6 +37,18 @@ RSpec.describe "Google 認証フロー (ADR-011: admin 承認制 / ADR-020: iden
       get "/api/v1/me"
       expect(response.parsed_body).to include("id" => user.id, "status" => "approved")
     end
+
+    it "旧システム由来の Twitter アイコン (404) は、ログインのたびに Google のアイコンへ置き換わる" do
+      user = User.create!(name: "花", nickname: "hana", role: "user", status: "approved",
+                          avatar_url: "https://pbs.twimg.com/profile_images/1/old_normal.jpg")
+      user.identities.create!(provider: "google_oauth2", uid: "sub-hana", email: "hana@example.com")
+
+      mock_google(sub: "sub-hana", email: "hana@example.com")
+      login!
+
+      get "/api/v1/me"
+      expect(response.parsed_body["avatar_url"]).to eq("https://example.com/a.jpg")
+    end
   end
 
   describe "未知の google sub" do

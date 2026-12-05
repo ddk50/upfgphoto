@@ -85,7 +85,7 @@ type ApiPhoto = {
   taken_at: string
   tags: string[]
   exif: Exif | null
-  uploader: { id: number; name: string; avatar_url: string | null }
+  uploader: { id: number; name: string; avatar_url: string | null; is_guest: boolean }
   is_mine: boolean
   can_delete: boolean
   effective_mode: "everyone" | "restricted" | "guest"
@@ -189,7 +189,8 @@ export type GuestFolderView = {
 function adaptPhoto(p: ApiPhoto): AdaptedPhoto {
   return {
     id: String(p.id),
-    uploaderId: String(p.uploader.id),
+    // ゲストページ (adaptGuestPhoto) と同じ規約で、ゲストのアップロードは uploaderId で見分ける
+    uploaderId: p.uploader.is_guest ? "guest_anonymous" : String(p.uploader.id),
     uploaderName: p.uploader.name,
     uploaderAvatarUrl: p.uploader.avatar_url,
     url: p.urls?.large ?? p.urls?.original ?? PLACEHOLDER_IMAGE,

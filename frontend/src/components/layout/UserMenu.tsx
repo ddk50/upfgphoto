@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { useSession } from "@/contexts/SessionContext"
 import { cn } from "@/lib/utils"
+import { UserAvatar } from "@/components/layout/UserAvatar"
 
 export function UserMenu() {
   const { user, isAdmin, logout } = useSession()
@@ -27,17 +28,7 @@ export function UserMenu() {
           className="h-9 gap-2 rounded-full px-1 pr-2.5"
           aria-label="アカウント"
         >
-          {user.avatarUrl ? (
-            <img
-              src={user.avatarUrl}
-              alt={user.name}
-              className="size-7 rounded-full object-cover"
-            />
-          ) : (
-            <span className="flex size-7 items-center justify-center rounded-full bg-muted">
-              <UserIcon className="size-4 text-muted-foreground" />
-            </span>
-          )}
+          <UserAvatar src={user.avatarUrl} name={user.name} className="size-7" />
           <span
             className={cn(
               "hidden md:inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs",
@@ -52,17 +43,7 @@ export function UserMenu() {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
         <div className="flex items-center gap-3 px-2 py-2">
-          {user.avatarUrl ? (
-            <img
-              src={user.avatarUrl}
-              alt={user.name}
-              className="size-10 rounded-full object-cover"
-            />
-          ) : (
-            <span className="flex size-10 items-center justify-center rounded-full bg-muted">
-              <UserIcon className="size-5 text-muted-foreground" />
-            </span>
-          )}
+          <UserAvatar src={user.avatarUrl} name={user.name} className="size-10" textClassName="text-base" />
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm font-medium">{user.name}</div>
             <div className="truncate text-xs text-muted-foreground">@{user.nickname}</div>

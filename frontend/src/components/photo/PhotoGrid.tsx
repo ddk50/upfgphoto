@@ -37,9 +37,10 @@ export function PhotoGrid({
 
         let uploaderAvatar: UploaderAvatarInfo | undefined
         if (showUploaderBadges && photo.isMine === false) {
-          uploaderAvatar = photo.uploaderAvatarUrl
-            ? { avatarUrl: photo.uploaderAvatarUrl, name: photo.uploaderName ?? "" }
-            : "guest"
+          uploaderAvatar =
+            photo.uploaderId === "guest_anonymous"
+              ? "guest"
+              : { avatarUrl: photo.uploaderAvatarUrl ?? null, name: photo.uploaderName ?? "" }
         }
 
         const selected = selectedIds?.has(photo.id) ?? false

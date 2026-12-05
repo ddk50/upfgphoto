@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_07_20_061651) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_05_231457) do
   create_table "access_rule_members", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci", force: :cascade do |t|
     t.bigint "access_rule_id", null: false
     t.datetime "created_at", null: false

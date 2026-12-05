@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react"
-import { ChartPie, Loader2, User as UserIcon } from "lucide-react"
+import { ChartPie, Loader2 } from "lucide-react"
 import { api } from "@/lib/api"
 import { cn } from "@/lib/utils"
+import { UserAvatar } from "@/components/layout/UserAvatar"
 
 type Uploader = { id: number; name: string; avatarUrl: string | null; count: number }
 
@@ -140,13 +141,7 @@ export function StatsPage() {
                             className="size-3 shrink-0 rounded-[4px]"
                             style={{ backgroundColor: color }}
                           />
-                          {u.avatarUrl ? (
-                            <img src={u.avatarUrl} alt="" className="size-5 shrink-0 rounded-full object-cover" />
-                          ) : (
-                            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted">
-                              <UserIcon className="size-3 text-muted-foreground" />
-                            </span>
-                          )}
+                          <UserAvatar src={u.avatarUrl} name={u.name} className="size-5" textClassName="text-[10px]" />
                           <span className="truncate">{u.name}</span>
                         </span>
                       </td>

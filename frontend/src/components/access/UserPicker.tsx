@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react"
-import { Search, User as UserIcon } from "lucide-react"
+import { Search } from "lucide-react"
 import type { ApiUser } from "@/lib/api"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { ScrollArea } from "@/components/ui/scroll-area"
+import { UserAvatar } from "@/components/layout/UserAvatar"
 
 type UserPickerProps = {
   users: ApiUser[]
@@ -64,17 +65,7 @@ export function UserPicker({ users, selectedIds, lockedIds, onChange }: UserPick
                     disabled={isLocked}
                     onCheckedChange={() => toggle(u.id)}
                   />
-                  {u.avatarUrl ? (
-                    <img
-                      src={u.avatarUrl}
-                      alt={u.name}
-                      className="size-8 rounded-full object-cover"
-                    />
-                  ) : (
-                    <span className="flex size-8 items-center justify-center rounded-full bg-muted">
-                      <UserIcon className="size-4 text-muted-foreground" />
-                    </span>
-                  )}
+                  <UserAvatar src={u.avatarUrl} name={u.name} className="size-8" textClassName="text-sm" />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2 text-sm">
                       <span className="truncate font-medium">{u.name}</span>
