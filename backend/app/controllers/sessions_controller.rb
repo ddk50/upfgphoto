@@ -31,8 +31,10 @@ class SessionsController < ApplicationController
   end
 
   # 開発環境限定: Google 資格情報なしでローカル動作確認するためのバックドア
+  # RAILS_ENV の取り違えだけで開かないよう、接続元が localhost であることも要求する。
+  # 本番のリクエストは必ず https-portal コンテナ (172.x) 経由なので request.local? にならない
   def dev_login
-    raise ActionController::RoutingError, "not found" unless Rails.env.development?
+    raise ActionController::RoutingError, "not found" unless Rails.env.development? && request.local?
 
     session[:user_id] = User.find(params.require(:user_id)).id
     head :no_content

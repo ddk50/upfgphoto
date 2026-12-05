@@ -106,5 +106,42 @@ RSpec.describe "Google 認証フロー (ADR-011: admin 承認制 / ADR-020: iden
       expect(Rails.env.development?).to be false
       expect { controller.dev_login }.to raise_error(ActionController::RoutingError)
     end
+
+    describe "RAILS_ENV を development に取り違えた場合の localhost 限定ガード" do
+      let!(:admin) { User.create!(name: "花", nickname: "hana", role: "admin", status: "approved") }
+
+      before { allow(Rails.env).to receive(:development?).and_return(true) }
+
+      def dev_login_from(remote_addr, headers = {})
+        request = ActionDispatch::TestRequest.create(headers.merge("REMOTE_ADDR" => remote_addr))
+        request.session = ActionController::TestSession.new
+        controller = SessionsController.new
+        controller.set_request!(request)
+        controller.set_response!(SessionsController.make_response!(request))
+        controller.params = ActionController::Parameters.new(user_id: admin.id)
+        [ controller, request ]
+      end
+
+      it "https-portal コンテナ (172.x) 経由の接続は 404 でログインされない" do
+        controller, request = dev_login_from("172.18.0.5")
+
+        expect { controller.dev_login }.to raise_error(ActionController::RoutingError)
+        expect(request.session[:user_id]).to be_nil
+      end
+
+      it "X-Forwarded-For で 127.0.0.1 を詐称しても接続元が外なら 404" do
+        controller, request = dev_login_from("172.18.0.5", "HTTP_X_FORWARDED_FOR" => "127.0.0.1")
+
+        expect { controller.dev_login }.to raise_error(ActionController::RoutingError)
+        expect(request.session[:user_id]).to be_nil
+      end
+
+      it "localhost (Vite プロキシ経由の開発) からはログインできる" do
+        controller, request = dev_login_from("127.0.0.1")
+
+        controller.dev_login
+        expect(request.session[:user_id]).to eq(admin.id)
+      end
+    end
   end
 end
