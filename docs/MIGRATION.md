@@ -133,6 +133,15 @@ docker compose -f compose.production.yaml run --rm \
 - [ ] ログアウト
 - [ ] admin: ユーザ管理・Ban・期限設定
 
+## 5.5 日常のデプロイ（切替後）
+
+サーバ上で **`~/repos/uprun/bin/deploy`** を実行する（`git pull` → build → up → healthy 待ち → https-portal reload → 疎通確認）。
+
+- `docker compose ... up -d --build` を直接叩かないこと。コンテナを作り直すと IP が変わるが、https-portal の nginx は
+  起動時に解決した IP を使い続けるため **uprun だけ 502 になる**（2026-12-05 に実際に発生）。応急処置は
+  `docker exec host-https-portal-1 nginx -s reload`（reload なので他ドメインは止まらない）
+- takahashi（takaha.si / thethirdofmay.jp）にも同じ `bin/deploy` がある
+
 ## 6. 公開とロールバック
 
 - 公開 = https-portal の `DOMAINS` を `uprun_app` に向けて再作成（DNS は旧来どおり takaha.si を指しており変更不要）

@@ -7,6 +7,7 @@
 # 起動:   docker compose -f compose.production.yaml up -d --build
 # ETL:    docker compose -f compose.production.yaml run --rm app bin/rails etl:import ...
 #         (docs/MIGRATION.md §3。LEGACY_DB / LEGACY_DATA は /legacy 配下を指定)
+# デプロイ: bin/deploy (pull → build → up → healthy 待ち → https-portal reload)
 # パージ: ホスト cron から docker compose -f compose.production.yaml exec app bin/rails trash:purge
 services:
   app:
@@ -33,6 +34,9 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
+      # 起動直後は 2 秒間隔で判定し、bin/deploy が healthy を素早く検知して https-portal を reload できるようにする
+      start_period: 60s
+      start_interval: 2s
 
   db:
     image: mysql:8.4

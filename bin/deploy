@@ -1,0 +1,77 @@
+#!/usr/bin/env bash
+# 本番デプロイ (takaha.si 上で実行: ~/repos/uprun/bin/deploy)。ADR-028 / docs/MIGRATION.md
+#
+# コンテナを作り直すと IP が変わるが、前段の https-portal (nginx) は起動時に一度だけ
+# 名前解決した IP を使い続けるため、そのままでは 502 になる。healthy を待ってから
+# https-portal を reload して宛先を引き直させる (reload なので他ドメインは止まらない)。
+#
+#   bin/deploy            git pull してからデプロイ
+#   bin/deploy --no-pull  作業ツリーのままデプロイ
+set -euo pipefail
+
+COMPOSE_FILE=compose.production.yaml
+SERVICE=app
+DOMAINS=(uprun.upfg.net)
+HEALTH_PATH=/up
+HEALTH_TIMEOUT=300
+
+# 本体を関数にして末尾で呼ぶ: bash は逐次読み込みなので、git pull で実行中の
+# このファイル自身が書き換わっても、パース済みの関数で最後まで走らせるため
+main() {
+  cd "$(dirname "$0")/.."
+  compose() { docker compose -f "$COMPOSE_FILE" "$@"; }
+  log() { printf '\n==> %s\n' "$*"; }
+
+  if [[ "${1:-}" != "--no-pull" ]]; then
+    log "git pull"
+    git pull --ff-only
+  fi
+  log "デプロイ対象: $(git log --oneline -1)"
+
+  log "build"
+  compose build "$SERVICE"
+
+  log "up"
+  compose up -d
+
+  container=$(compose ps -q "$SERVICE")
+  log "healthy 待ち (最大 ${HEALTH_TIMEOUT}s)"
+  deadline=$((SECONDS + HEALTH_TIMEOUT))
+  until [[ "$(docker inspect -f '{{.State.Health.Status}}' "$container")" == healthy ]]; do
+    status=$(docker inspect -f '{{.State.Health.Status}}' "$container")
+    if [[ "$status" == unhealthy || $SECONDS -ge $deadline ]]; then
+      echo "!! $SERVICE が healthy になりません (status=$status)。https-portal は reload していません" >&2
+      docker logs --tail 50 "$container" >&2
+      exit 1
+    fi
+    sleep 3
+  done
+
+  log "https-portal を reload (宛先 IP の引き直し)"
+  portal=$(docker ps -q --filter label=com.docker.compose.service=https-portal)
+  if [[ -z "$portal" ]]; then
+    echo "!! https-portal コンテナが見つかりません" >&2
+    exit 1
+  fi
+  docker exec "$portal" nginx -s reload
+
+  log "疎通確認"
+  for domain in "${DOMAINS[@]}"; do
+    # 自ホストのグローバル IP へのヘアピンを避け、127.0.0.1 の https-portal に直接当てる
+    code=000
+    for _ in $(seq 1 15); do
+      code=$(curl -s -o /dev/null -m 10 -w '%{http_code}' --resolve "$domain:443:127.0.0.1" "https://$domain$HEALTH_PATH" || true)
+      [[ "$code" == 200 ]] && break
+      sleep 2
+    done
+    if [[ "$code" != 200 ]]; then
+      echo "!! https://$domain$HEALTH_PATH -> $code" >&2
+      exit 1
+    fi
+    echo "https://$domain$HEALTH_PATH -> 200"
+  done
+
+  log "完了"
+}
+
+main "$@"

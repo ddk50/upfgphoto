@@ -8,7 +8,7 @@
 
 - 本番の実体は既設 VPS **takaha.si**（`ssh ubuntu@takaha.si`、`~/repos/uprun`）。`compose.production.yaml` の `uprun_app`（Rails, Thruster→Puma）+ `uprun_db`（MySQL 8.4）。前段は `~/repos/host` の https-portal が直結（ADR-025 / ADR-028）
 - 同じ VPS に takaha.si / thethirdofmay.jp（`~/repos/takahashi`）と comiket 系が同居している。**https-portal の再作成は全ドメインが一瞬止まる**ので注意
-- ETL 本番実行済み（写真 26,684 枚 / 欠損 0 / 件数突合 4/4 OK）。デプロイは `git pull` → `docker compose -f compose.production.yaml up -d --build`
+- ETL 本番実行済み（写真 26,684 枚 / 欠損 0 / 件数突合 4/4 OK）。**デプロイは必ずサーバ上で `~/repos/uprun/bin/deploy`**（compose で直接作り直すと、https-portal が旧コンテナの IP を掴んだまま 502 になる。スクリプトが healthy 待ち → https-portal の reload まで行う）
 - ゴミ箱の日次パージは ubuntu の crontab（4:00 JST）、結果は Discord Webhook に投稿（ADR-022 追補）
 - 運用手順・ロールバックは `docs/MIGRATION.md`
 
