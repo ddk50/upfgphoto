@@ -87,3 +87,48 @@ jobs:
 
       - name: Test (vitest)
         run: npm test
+
+  # master への push で backend / frontend が両方通ったら本番 (takaha.si) へデプロイし、結果を Discord に投稿する。
+  # デプロイ鍵はサーバ側の authorized_keys で command="bin/deploy" に固定してあり、
+  # 送ったコマンドに関係なく bin/deploy しか実行できない (シェル・ポート転送も不可)
+  deploy:
+    name: deploy (takaha.si)
+    needs: [backend, frontend]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: production-deploy
+      cancel-in-progress: false
+
+    steps:
+      - name: Deploy
+        id: deploy
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          umask 077
+          printf '%s\n' "$DEPLOY_SSH_KEY" > deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > known_hosts
+          ssh -i deploy_key -o IdentitiesOnly=yes -o BatchMode=yes \
+              -o UserKnownHostsFile=known_hosts -o StrictHostKeyChecking=yes \
+              ubuntu@takaha.si deploy
+
+      - name: Notify Discord
+        if: always()
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          OUTCOME: ${{ steps.deploy.outcome }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title=$(printf '%s' "$COMMIT_MESSAGE" | head -n1)
+          if [ "$OUTCOME" = success ]; then
+            head="✅ uprun を本番にデプロイしました"
+          else
+            head="❌ uprun のデプロイに失敗しました ($OUTCOME)"
+          fi
+          content=$(printf '%s\n`%s` %s\n%s' "$head" "${GITHUB_SHA:0:7}" "$title" "$RUN_URL")
+          jq -n --arg content "$content" '{content: $content}' |
+            curl -fsS -X POST -H 'Content-Type: application/json' --data @- "$DISCORD_WEBHOOK_URL"
