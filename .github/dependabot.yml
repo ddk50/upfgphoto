@@ -1,6 +1,6 @@
 # 依存ライブラリの更新 PR。backend (bundler) と frontend (npm) は常に別々の PR になる。
-# minor / patch は週 1 回まとめて 1 PR、major は壊れやすいので 1 ライブラリ 1 PR、
-# 脆弱性の修正 (security updates) は見つかり次第まとめて 1 PR。
+# 通常の更新は週 1 回、major / minor / patch をすべてまとめて ecosystem ごとに 1 PR。
+# 脆弱性の修正 (security updates) は見つかり次第、ecosystem ごとにまとめて 1 PR。
 # master にマージすると CI 通過後に本番へ自動デプロイされる (ci.yml の deploy ジョブ)
 version: 2
 updates:
@@ -17,10 +17,9 @@ updates:
       backend-security:
         applies-to: security-updates
         patterns: ["*"]
-      backend-minor-patch:
+      backend:
         applies-to: version-updates
         patterns: ["*"]
-        update-types: [minor, patch]
 
   - package-ecosystem: npm
     directory: /frontend
@@ -35,7 +34,6 @@ updates:
       frontend-security:
         applies-to: security-updates
         patterns: ["*"]
-      frontend-minor-patch:
+      frontend:
         applies-to: version-updates
         patterns: ["*"]
-        update-types: [minor, patch]
