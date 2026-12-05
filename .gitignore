@@ -30,3 +30,4 @@ db.envs
 /.env
 /log/
 /legacy/
+/.deployed-revision

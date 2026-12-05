@@ -1,7 +1,7 @@
 # 依存ライブラリの更新 PR。backend (bundler) と frontend (npm) は常に別々の PR になる。
 # 通常の更新は週 1 回、major / minor / patch をすべてまとめて ecosystem ごとに 1 PR。
 # 脆弱性の修正 (security updates) は見つかり次第、ecosystem ごとにまとめて 1 PR。
-# master にマージすると CI 通過後に本番へ自動デプロイされる (ci.yml の deploy ジョブ)
+# master にマージすると、CI 通過後の翌朝 04:30 JST に本番へデプロイされる (deploy.yml)
 # まとめた 1 つが壊れると全体がマージできないので、上流が未対応の major は ignore で見送る (対応したら外す)
 version: 2
 updates:

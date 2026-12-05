@@ -8,7 +8,7 @@
 
 - 本番の実体は既設 VPS **takaha.si**（`ssh ubuntu@takaha.si`、`~/repos/uprun`）。`compose.production.yaml` の `uprun_app`（Rails, Thruster→Puma）+ `uprun_db`（MySQL 8.4）。前段は `~/repos/host` の https-portal が直結（ADR-025 / ADR-028）
 - 同じ VPS に takaha.si / thethirdofmay.jp（`~/repos/takahashi`）と comiket 系が同居している。**https-portal の再作成は全ドメインが一瞬止まる**ので注意
-- ETL 本番実行済み（写真 26,684 枚 / 欠損 0 / 件数突合 4/4 OK）。**デプロイは自動**: master に push して CI（backend / frontend）が両方通ると、GitHub Actions の deploy ジョブがサーバの `bin/deploy` を実行し、結果を Discord に投稿する。手動で出すときもサーバ上で `~/repos/uprun/bin/deploy`（compose で直接作り直すと、https-portal が旧コンテナの IP を掴んだまま 502 になる）
+- ETL 本番実行済み（写真 26,684 枚 / 欠損 0 / 件数突合 4/4 OK）。**デプロイは毎日 04:30 JST に自動**: `.github/workflows/deploy.yml` が、前回デプロイ以降に CI 通過済みのコミットが master に入っていればサーバの `bin/deploy` を実行し、結果を Discord に投稿する（変更なしの日は何もしない。急ぐときは Actions の Deploy を手動実行）。手動で出すときもサーバ上で `~/repos/uprun/bin/deploy`（compose で直接作り直すと、https-portal が旧コンテナの IP を掴んだまま 502 になる）
 - ゴミ箱の日次パージは ubuntu の crontab（4:00 JST）、結果は Discord Webhook に投稿（ADR-022 追補）
 - 運用手順は `docs/MIGRATION.md`。旧システムへの切り戻しは不可（旧データ・旧コンテナは削除済み。旧写真の控えは手元 PC の `D:\uprun_backup` のみ）
 

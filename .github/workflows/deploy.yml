@@ -1,0 +1,117 @@
+name: Deploy
+
+# 本番 (takaha.si) への定期デプロイ。毎日 04:30 JST (trash:purge 4:00 の後) に 1 回だけ動き、
+# 前回デプロイ以降に「CI を通過したコミット」が master に入っていればデプロイして Discord に投稿する。
+# 変更が無い日は何もしない (通知もしない)。master の最新 CI が失敗していればデプロイを見送って通知する。
+#
+# デプロイ鍵はサーバの authorized_keys で command="bin/deploy" に固定してあり、送れるのは
+# `status` (最後にデプロイしたコミットを返す) と `deploy <sha>` の 2 つだけ (bin/deploy 冒頭参照)
+on:
+  schedule:
+    - cron: "30 19 * * *" # 04:30 JST
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "前回から変更が無くてもデプロイする (CI 通過は必須)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: deploy (takaha.si)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: master
+          fetch-depth: 0 # 前回デプロイとの差分 (git log / merge-base) に必要
+
+      - name: Set up SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<'EOF'
+          Host takaha.si
+            User ubuntu
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            BatchMode yes
+            StrictHostKeyChecking yes
+          EOF
+
+      - name: Decide
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && inputs.force }}
+        run: |
+          deployed=$(ssh takaha.si status | tail -n1)
+          read -r sha status conclusion < <(gh run list --workflow ci.yml --branch master --event push --limit 1 \
+            --json headSha,status,conclusion --jq '.[0] | "\(.headSha) \(.status) \(.conclusion)"')
+          echo "本番: $deployed / master の最新 CI: $sha $status $conclusion / force=$FORCE"
+          {
+            echo "sha=$sha"
+            echo "deployed=$deployed"
+          } >> "$GITHUB_OUTPUT"
+
+          if [ "$status" != completed ]; then
+            echo "CI 実行中のため今回は見送り (次回に持ち越し)"
+            echo "action=skip" >> "$GITHUB_OUTPUT"
+          elif [ "$conclusion" != success ]; then
+            echo "action=ci-failed" >> "$GITHUB_OUTPUT"
+          elif [ "$FORCE" != true ] && [[ "$deployed" =~ ^[0-9a-f]{40}$ ]] \
+               && git merge-base --is-ancestor "$sha" "$deployed" 2>/dev/null; then
+            echo "前回デプロイ以降に CI 通過済みの変更なし"
+            echo "action=skip" >> "$GITHUB_OUTPUT"
+          else
+            echo "action=deploy" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Deploy
+        id: deploy
+        if: steps.decide.outputs.action == 'deploy'
+        run: ssh takaha.si "deploy ${{ steps.decide.outputs.sha }}"
+
+      - name: Notify Discord
+        if: always() && (steps.decide.outputs.action == 'deploy' || steps.decide.outputs.action == 'ci-failed' || failure())
+        env:
+          ACTION: ${{ steps.decide.outputs.action }}
+          OUTCOME: ${{ steps.deploy.outcome }}
+          SHA: ${{ steps.decide.outputs.sha }}
+          DEPLOYED: ${{ steps.decide.outputs.deployed }}
+        run: |
+          title=$(git log -1 --format=%s "$SHA" 2>/dev/null || echo "")
+          if [ "$ACTION" = ci-failed ]; then
+            head="⚠️ master の CI が失敗しているため、今日のデプロイを見送りました"
+          elif [ "$ACTION" = deploy ] && [ "$OUTCOME" = success ]; then
+            head="✅ uprun を本番にデプロイしました"
+          else
+            head="❌ uprun のデプロイに失敗しました"
+          fi
+          body=$(printf '`%s` %s' "${SHA:0:7}" "$title")
+          # 前回デプロイからの変更一覧 (多すぎる分は省略)
+          if [ "$ACTION" = deploy ] && [[ "$DEPLOYED" =~ ^[0-9a-f]{40}$ ]]; then
+            changes=$(git log --format='・%s' "$DEPLOYED..$SHA" 2>/dev/null | head -n 15)
+            [ -n "$changes" ] && body=$(printf '%s\n前回からの変更:\n%s' "$body" "$changes")
+          fi
+          content=$(printf '%s\n%s\n%s' "$head" "$body" "$RUN_URL")
+          jq -n --arg content "$content" '{content: ($content | .[0:1900])}' |
+            curl -fsS -X POST -H 'Content-Type: application/json' --data @- "$DISCORD_WEBHOOK_URL"

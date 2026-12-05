@@ -7,6 +7,11 @@
 #
 #   bin/deploy            git pull してからデプロイ
 #   bin/deploy --no-pull  作業ツリーのままデプロイ
+#
+# GitHub Actions (deploy.yml) からはデプロイ鍵で SSH し、authorized_keys の command= でこのスクリプトに
+# 固定される。送ったコマンドは SSH_ORIGINAL_COMMAND に入り、次の 2 つだけを受け付ける:
+#   status          最後にデプロイ成功したコミット (.deployed-revision) を表示して終了
+#   deploy <sha>    そのコミット (CI 通過済み) まで fast-forward してデプロイ。40 桁の 16 進以外は拒否
 set -euo pipefail
 
 COMPOSE_FILE=compose.production.yaml
@@ -22,7 +27,26 @@ main() {
   compose() { docker compose -f "$COMPOSE_FILE" "$@"; }
   log() { printf '\n==> %s\n' "$*"; }
 
-  if [[ "${1:-}" != "--no-pull" ]]; then
+  local target=""
+  case "${SSH_ORIGINAL_COMMAND:-}" in
+    status)
+      cat .deployed-revision 2>/dev/null || echo none
+      return
+      ;;
+    "deploy "*)
+      target=${SSH_ORIGINAL_COMMAND#deploy }
+      if [[ ! "$target" =~ ^[0-9a-f]{40}$ ]]; then
+        echo "!! 不正なコミット指定です" >&2
+        exit 2
+      fi
+      ;;
+  esac
+
+  if [[ -n "$target" ]]; then
+    log "git fetch → $target まで fast-forward"
+    git fetch --quiet origin
+    git merge --ff-only "$target"
+  elif [[ "${1:-}" != "--no-pull" ]]; then
     log "git pull"
     git pull --ff-only
   fi
@@ -71,7 +95,9 @@ main() {
     echo "https://$domain$HEALTH_PATH -> 200"
   done
 
-  log "完了"
+  # 定期デプロイ (deploy.yml) が「前回から変わったか」を判定するための記録。成功したときだけ更新する
+  git rev-parse HEAD > .deployed-revision
+  log "完了 ($(cat .deployed-revision))"
 }
 
 main "$@"

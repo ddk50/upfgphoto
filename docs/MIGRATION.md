@@ -136,13 +136,16 @@ docker compose -f compose.production.yaml run --rm \
 
 ## 5.5 日常のデプロイ（切替後）
 
-**master への push で自動デプロイ**される。CI の backend / frontend が両方通ると、`.github/workflows/ci.yml` の deploy ジョブが
-SSH でサーバの **`~/repos/uprun/bin/deploy`**（`git pull` → build → up → healthy 待ち → https-portal reload → 疎通確認）を実行し、
-成否を Discord Webhook に投稿する。PR と `[skip ci]` のコミットではデプロイしない。手動で出すときはサーバで `bin/deploy` を直接実行する。
+**毎日 04:30 JST に定期デプロイ**される（`.github/workflows/deploy.yml`）。前回デプロイ以降に「CI を通過したコミット」が
+master に入っていれば、SSH でサーバの **`~/repos/uprun/bin/deploy`**（そのコミットまで fast-forward → build → up →
+healthy 待ち → https-portal reload → 疎通確認）を実行し、成否を Discord Webhook に投稿する。
 
+- 変更が無い日は何もしない（通知もしない）。master の最新 CI が失敗していればデプロイを見送り、その旨を通知する
+- 急ぐときは GitHub の Actions → Deploy → Run workflow（`force` で変更なしでも出し直し）。サーバで `bin/deploy` を直接実行してもよい
+- 本番で動いているコミットはサーバの `~/repos/uprun/.deployed-revision`（bin/deploy が成功時に記録）
 - デプロイ鍵: GitHub Secrets `DEPLOY_SSH_KEY`（秘密鍵）/ `DEPLOY_KNOWN_HOSTS`（ed25519 host key `SHA256:B518PYdu…`）/ `DISCORD_WEBHOOK_URL`。
   サーバの `~/.ssh/authorized_keys` で `command="/home/ubuntu/repos/uprun/bin/deploy",no-port-forwarding,no-pty,...` に固定済み
-  （送ったコマンドに関係なく bin/deploy だけが動き、シェル・ポート転送は不可）。鍵を無効化するときはその行（コメント `uprun-github-actions-deploy`）を消す
+  （bin/deploy だけが動き、受け付けるのは `status` と `deploy <40桁sha>` のみ。シェル・ポート転送は不可）。鍵を無効化するときはその行（コメント `uprun-github-actions-deploy`）を消す
 
 - `docker compose ... up -d --build` を直接叩かないこと。コンテナを作り直すと IP が変わるが、https-portal の nginx は
   起動時に解決した IP を使い続けるため **uprun だけ 502 になる**（2026-12-05 に実際に発生）。応急処置は
