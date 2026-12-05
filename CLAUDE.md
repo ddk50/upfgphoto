@@ -2,24 +2,29 @@
 
 写真共有サービス upfgphoto のフルリプレイス（モノレポ）。旧システムは `legacy` ブランチに凍結済み。
 
-## 現在地（2026-07-20 時点）
+## 現在地（2026-12-05 時点）
 
-**完了**: モック(仕様確定, ADR-001〜022) → モノレポ化 → backend(Rails 8.1/Ruby 4.0) → ETL → Google認証+紐付けフロー → /api/v1 全実装 → フロント全画面API接続(mock層削除済み) → 全環境MySQL 8統一(trilogy, ADR-021) → ゴミ箱=論理削除+日次trash:purge(ADR-022) → **ETL リハーサル完了 = 手元の dev/staging 環境に実データ全量取り込み済み(写真26,684枚/121GB/欠損0)**
+**本番稼働中**: 2026-12-05 に旧 upfgphoto から切替済み。`https://uprun.upfg.net`
 
-**注意: 本番環境は未タッチ**。本番サーバはまだ存在せず、本番への移行は `docs/MIGRATION.md` の手順で切替日に実施する（ETL はべき等なので当日改めて全量実行する）。
+- 本番の実体は既設 VPS **takaha.si**（`ssh ubuntu@takaha.si`、`~/repos/uprun`）。`compose.production.yaml` の `uprun_app`（Rails, Thruster→Puma）+ `uprun_db`（MySQL 8.4）。前段は `~/repos/host` の https-portal が直結（ADR-025 / ADR-028）
+- 同じ VPS に takaha.si / thethirdofmay.jp（`~/repos/takahashi`）と comiket 系が同居している。**https-portal の再作成は全ドメインが一瞬止まる**ので注意
+- ETL 本番実行済み（写真 26,684 枚 / 欠損 0 / 件数突合 4/4 OK）。デプロイは `git pull` → `docker compose -f compose.production.yaml up -d --build`
+- ゴミ箱の日次パージは ubuntu の crontab（4:00 JST）、結果は Discord Webhook に投稿（ADR-022 追補）
+- 運用手順・ロールバックは `docs/MIGRATION.md`
 
-**本番切替前の残タスク**:
-1. Google OAuth 資格情報 (Cloud Console) — ユーザ作業
-2. ~~本番配信構成~~ **実装済み (ADR-025)**: Rails 単一コンテナ (`Dockerfile` + `compose.production.yaml`、React ビルドは public/ へ焼き込み、SPA catch-all = `spa_controller.rb`、OGP = `share_pages_controller.rb`)。CSRF も X-CSRF-Token ヘッダ検証を実装済み (**残タスクなし**)
-3. ETL レポートの nickname 不整合5件 (46malonu, celeron1ghz, c5vecco, MooncraftShiden, Akiba_univ) の expires_at 手動判断
-4. ステージングのサーバ設置場所は未定 (構成コードは staging 環境として準備済み)
+**残タスク**:
+1. 最初の admin の Google 紐付け（`docs/MIGRATION.md` §5 のブートストラップ手順）と切替後の動作確認チェックリスト
+2. ETL レポートの nickname 不整合5件 (46malonu, celeron1ghz, c5vecco, MooncraftShiden, Akiba_univ) の expires_at 手動判断
+3. MySQL の定期バックアップ（mysqldump の cron 化, ADR-028）
+4. 安定稼働を確認したら旧 `~/repos/upfgphoto/data/prod`（135GB）を削除（バックアップは手元 PC の `D:\uprun_backup`）
+5. ステージングのサーバ設置場所は未定 (構成コードは staging 環境として準備済み)
 
 **本番切替後に回すと決めたもの**:
 - **フォルダの階層移動**（`/a/b/c` → `/x/y/c`）。リネーム（ADR-023, `FolderRenamer`）は実装済みだが移動は意図的にスコープ外。機構は同じ「folder_path 接頭辞の前置換」で済む一方、権限設計が別物なので実装時は以下に注意:
   - 移動は**アクセス制御の継承コンテキストが変わる**（リネームは変わらない）。持ち出し方向の漏洩は移動元の `can_edit_access?`（ADR-019 隷属）が自動で防ぐが、**持ち込み方向**（自分のフォルダを他人の restricted 配下へ）は隷属に入る旨の確認 UI を出すこと
   - 移動先の親にも編集権を要求する（対称性）。**自己子孫への移動（循環）の禁止**は新規バリデーションが必要
   - 移動先の未実体化中間パスは移動者を first-creator 登録（`register_first_creator!` と同じ扱い）。同名衝突は 409 で拒否（リネームと同じ）
-  - 決定時は ADR-024 として記録し、`folder_renamer_spec` のスナップショット突合ヘルパー（`spec/support/snapshot_helpers.rb`）でホワイトボックス検証を書くこと
+  - 決定時は次の空き番号の ADR として記録し（ADR-024 は型検査で使用済み）、`folder_renamer_spec` のスナップショット突合ヘルパー（`spec/support/snapshot_helpers.rb`）でホワイトボックス検証を書くこと
 
 **ローカル開発の起動**: README.md 参照。dev ログインは画面の「開発用ログイン」に user id (1=admin tatarou1986)。MySQL は `backend/compose.yaml` (docker)。旧DB/写真原本は `~/repos/upfgphoto` (legacy ブランチ・凍結)。
 

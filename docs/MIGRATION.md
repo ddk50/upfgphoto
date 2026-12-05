@@ -6,6 +6,10 @@ ADR-021: MySQL 統一、ADR-022: ゴミ箱）。
 
 **未確定事項は `[ ]` チェックボックスと `TBD` で残してある。決まり次第埋めること。**
 
+> **2026-12-05 本番切替を実施済み**（takaha.si 同居構成, ADR-028）。以下のチェックは実施結果。
+> 本番の実体: `ubuntu@takaha.si:~/repos/uprun`（compose.production.yaml の `uprun_app` + `uprun_db`）。
+> 前段は `~/repos/host` の https-portal（`uprun.upfg.net -> http://uprun_app:80`）。
+
 ---
 
 ## 0. 前提と現状
@@ -21,17 +25,17 @@ ADR-021: MySQL 統一、ADR-022: ゴミ箱）。
 
 ### 1.1 サーバ・インフラ
 
-- [ ] 本番サーバ確保（TBD: 設置場所・スペック。ステージングの設置場所も未定 → CLAUDE.md 残タスク4）
-- [ ] MySQL 8 セットアップ（8.4 推奨 = ローカル/CI と同一）。DB `uprun_production` と接続ユーザ作成
-- [ ] 写真用ディスク（121GB + ゴミ箱余裕分）をマウントし、パスを `STORAGE_ROOT` に決める
-- [ ] ドメイン・TLS 証明書（TBD: ドメイン名）
+- [x] 本番サーバ確保 → 既設 VPS **takaha.si**（Ubuntu 22.04 / 3.8GB / 390GB）に同居（ADR-028）。ステージングの設置場所は引き続き未定
+- [x] MySQL 8.4 → `compose.production.yaml` の `db` サービス（internal ネットワークのみ、資格情報は `db.envs`）。DB/ユーザは初回起動時に自動作成
+- [x] 写真用ディスク → ルートディスク上の `~/repos/uprun/data/storage`（= コンテナ内 `/data/storage`）。ETL 後 133GB
+- [x] ドメイン・TLS → `uprun.upfg.net`。証明書は https-portal（Let's Encrypt 自動更新）
 
 ### 1.2 Google OAuth（CLAUDE.md 残タスク1）
 
-- [ ] Cloud Console で OAuth クライアント作成
-- [ ] 承認済みリダイレクト URI に `https://<本番ドメイン>/auth/google_oauth2/callback` を登録
+- [x] Cloud Console で OAuth クライアント作成（同意画面は「本番環境」で公開すること。テストのままだと登録ユーザしか入れない）
+- [x] 承認済みリダイレクト URI に `https://uprun.upfg.net/auth/google_oauth2/callback` を登録
   （開発用は `http://localhost:5173/auth/google_oauth2/callback`。**:3000 ではない**点に注意）
-- [ ] `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` を控える
+- [x] `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` → サーバの `prod.envs`
 
 ### 1.3 環境変数一覧
 
@@ -52,16 +56,16 @@ ADR-021: MySQL 統一、ADR-022: ゴミ箱）。
 配信構成は **Rails 単一コンテナ**（React ビルドはイメージに焼き込み、Thruster :80 で配信。
 静的配信用 nginx は不要 — TLS 終端は手前の既設リバースプロキシ）。
 
-- [ ] リポジトリを本番サーバへ clone
-- [ ] `prod.envs.example` をコピーして `prod.envs` を作成し、§1.3 の値を埋める
-- [ ] 手前のリバプロと共有する docker ネットワークを確認（なければ `docker network create web_network`）
-- [ ] ビルドと起動:
+- [x] リポジトリを本番サーバへ clone（`~/repos/uprun`）
+- [x] `prod.envs` / `db.envs` / `.env`（`LEGACY_ROOT`）を作成（いずれも権限 600・gitignore）
+- [x] 共有 docker ネットワーク `web_network`（既存）
+- [x] ビルドと起動:
   ```bash
   docker compose -f compose.production.yaml up -d --build
   ```
   起動時に `db:prepare` が自動実行される（べき等）。ヘルスチェックは `/up`
-- [ ] リバプロ側に `http://uprun_app:80` へのプロキシ設定を追加（TBD: server_name 等）
-- [ ] SPA 直リンク（`/folders/...`）・`/g/*` の OGP・`/api/v1/me` が返ることを確認
+- [x] https-portal の `DOMAINS` を `uprun.upfg.net -> http://uprun_app:80` に変更（旧 uprun_nginx 経由を廃止）
+- [x] SPA 直リンク（`/folders/...`）・`/g/*` の OGP・`/api/v1/me` が返ることを確認
 - [x] CSRF: `/api/v1` の書き込みは X-CSRF-Token ヘッダ検証（実装済み。フロントは api.ts の mutate() が自動付与）
 
 ### 1.5 切替前の判断事項
@@ -81,36 +85,43 @@ ADR-021: MySQL 統一、ADR-022: ゴミ箱）。
 
 ## 3. ETL 実行
 
-入力物はコンテナから見えるボリューム（`./data` → `/data`）配下に置く（例 `./data/legacy/`）。
+入力物は旧 upfgphoto ディレクトリを `/legacy` に読み取り専用マウントして直接読む（`.env` の `LEGACY_ROOT`, ADR-028）。
 
 ```bash
 # 本番実行は FORCE=1 が必須 (誤爆ガード)
 docker compose -f compose.production.yaml run --rm \
   -e FORCE=1 \
-  -e LEGACY_DB=/data/legacy/production.sqlite3 \
-  -e LEGACY_DATA=/data/legacy/data/prod \
+  -e LEGACY_DB=/legacy/db/production.sqlite3 \
+  -e LEGACY_DATA=/legacy/data/prod \
   app bin/rails etl:import
 ```
 
 - べき等（wipe → 再構築）なので失敗したらやり直してよい
 - 画像 attach が中断した場合は `etl:attach`（DB は wipe せず未添付分のみ再開）
 - レポートが `tmp/etl_report.txt` に出る。**確認必須項目**:
-  - [ ] 件数突合 4/4 OK（photos / users / folders / tags）
-  - [ ] `photos_with_unknown_uploader` / 板非所属写真 / 孤児 .jpg の内容が想定内
+  - [x] 件数突合 4/4 OK（photos 26,684 / users 128 / folders 204 / tags 557、所要 約30分）
+  - [x] `photos_with_unknown_uploader` 0 / 欠損 0 / 孤児 .jpg 0
   - [ ] nickname 不整合5件 → §1.5 の判断を admin 画面で反映
 
 ## 4. 稼働設定
 
-- [ ] ゴミ箱の日次パージをホストの cron に登録（ADR-022）:
+- [x] ゴミ箱の日次パージを ubuntu ユーザの crontab に登録（ADR-022。毎日 4:00 JST、結果は Discord に投稿）:
   ```cron
-  0 4 * * * cd /path/to/uprun && docker compose -f compose.production.yaml exec -T app bin/rails trash:purge >> log/trash_purge.log 2>&1
+  0 4 * * * cd /home/ubuntu/repos/uprun && /usr/bin/docker compose -f compose.production.yaml exec -T app bin/rails trash:purge >> log/trash_purge.log 2>&1
   ```
-- [ ] コンテナは `restart: always`（compose）でプロセス管理
-- [ ] `RAILS_ENV=production` が確実に効いていることを確認
+- [x] コンテナは `restart: always`（compose）でプロセス管理
+- [x] `RAILS_ENV=production` が確実に効いていることを確認（本番で `POST /dev/login` が 404）
   （dev ログインのバックドアは development 以外でルートごと 404 — spec で固定済みだが env 誤設定だけが破る）
 
 ## 5. 切替後の動作確認チェックリスト
 
+- [ ] **最初の admin のブートストラップ**（切替直後は Google 連携済み admin が居ないため必須）:
+  admin 本人が Google ログイン → pending が作られる → サーバで紐付け:
+  ```bash
+  cd ~/repos/uprun
+  docker compose -f compose.production.yaml exec app bin/rails runner 'User.pending.each { |u| puts [u.id, u.email].join(" ") }'
+  docker compose -f compose.production.yaml exec -e PENDING_ID=<上の id> -e TARGET_ID=1 app bin/rails admin:link_google
+  ```
 - [ ] Google ログイン一巡: 新規 Google アカウント → pending → admin が紐付け or 承認
 - [ ] 既存メンバーの紐付けフロー（ADR-020: 本人から旧 nickname を申告してもらい admin 画面で紐付け）
 - [ ] フォルダ閲覧・サムネイル表示（遅延生成なので初回は生成が走る）
@@ -124,8 +135,10 @@ docker compose -f compose.production.yaml run --rm \
 
 ## 6. 公開とロールバック
 
-- 公開 = DNS を新サーバへ向ける（TBD: 手順は構成決定後に記載）
-- **ロールバック**: 旧システムは `legacy` ブランチ・旧DB・旧写真ディレクトリとも無傷で残っているため、
-  DNS を旧サーバへ戻すだけで復帰できる。新側で発生したアップロードは旧に戻らないので、
-  切替直後は新規アップロードを控えめにアナウンスしておくと安全
-- 安定稼働を確認したら旧サーバを read-only アーカイブ化（削除はしない）
+- 公開 = https-portal の `DOMAINS` を `uprun_app` に向けて再作成（DNS は旧来どおり takaha.si を指しており変更不要）
+- **ロールバック**: 旧コンテナ（`upfgphoto-uprun_nginx-1` / `upfgphoto-uprun_puma-1`）は停止のみで削除していない。
+  https-portal の `DOMAINS` を `uprun.upfg.net -> http://uprun_nginx:80` に戻し、旧2コンテナを `docker start` すれば復帰できる
+  （切替前の compose は `~/host-docker-compose.yml.before-switch`）。新側で発生したアップロードは旧に戻らない
+- **バックアップ**: 旧本番の `data/`（135GB）・`db/`・各 compose / 設定は 2026-12-05 時点で手元 PC の `D:\uprun_backup` に取得済み
+- [ ] 安定稼働を確認したら旧 `~/repos/upfgphoto/data/prod`（135GB）を削除してディスクを空ける（D: にバックアップあり, ADR-028）
+- [ ] MySQL の定期バックアップ（`mysqldump` の cron 化）— ADR-028 の残課題
