@@ -49,6 +49,7 @@ ADR-021: MySQL 統一、ADR-022: ゴミ箱）。
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google OAuth | 必須 |
 | `MAX_UPLOAD_MB` | 1枚あたりのアップロード上限 | 50 |
 | `TRASH_RETENTION_DAYS` | ゴミ箱保持日数 | 30 |
+| `STORAGE_QUOTA_BYTES` | アップロード画面のストレージ表示の上限 | 未設定 = 使用量 + `STORAGE_ROOT` のディスクの実際の空き |
 | ETL 用: `LEGACY_DB` / `LEGACY_DATA` / `SKIP_FILES` / `FORCE` | §3 参照 | — |
 
 ### 1.4 アプリ配置（Docker、ADR-025）

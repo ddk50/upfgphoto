@@ -18,3 +18,5 @@ GOOGLE_CLIENT_SECRET=CHANGE_ME
 # 任意 (既定値あり)
 # MAX_UPLOAD_MB=50
 # TRASH_RETENTION_DAYS=30
+# ストレージ表示の上限。未設定なら「使用量 + ディスクの実際の空き」(ディスクは他サービスと共有のため)
+# STORAGE_QUOTA_BYTES=300000000000
