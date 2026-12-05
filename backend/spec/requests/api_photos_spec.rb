@@ -2,6 +2,7 @@ require "rails_helper"
 
 RSpec.describe "写真 API" do
   include ActiveSupport::Testing::TimeHelpers
+  include ProductionTimezone
 
   let!(:a) { User.create!(name: "A", nickname: "a", role: "user", status: "approved") }
   let!(:b) { User.create!(name: "B", nickname: "b", role: "user", status: "approved") }
@@ -18,6 +19,15 @@ RSpec.describe "写真 API" do
       photo = Photo.last
       expect(photo.folder_path).to eq("/2026年/08月/01日")
       expect(photo.image).to be_attached
+    end
+
+    it "EXIF の無い写真を日本時間の早朝 (UTC ではまだ前日) に上げても、日本の日付のフォルダに入る (ADR-014)" do
+      login_as(a)
+      travel_to(Time.utc(2026, 7, 31, 15, 30)) do # = 2026-08-01 00:30 JST
+        post "/api/v1/photos", params: { files: [ fake_jpg ] }
+      end
+
+      expect(Photo.last.folder_path).to eq("/2026年/08月/01日")
     end
 
     it "新規パスは first-creator としてオーナー記録される (ADR-019)" do

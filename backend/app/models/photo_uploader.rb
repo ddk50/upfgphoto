@@ -1,5 +1,3 @@
-require "exifr/jpeg"
-
 # アップロード処理:
 # - folder_path 未指定なら EXIF 撮影日から /yyyy年/mm月/dd日 に自動振り分け (ADR-014)
 # - 新規に実体化されたパスへ first-creator オーナーを記録 (ADR-019)。
@@ -23,7 +21,9 @@ class PhotoUploader
 
     photos = ActiveRecord::Base.transaction do
       typed.map do |file, content_type|
-        shot_at = infer_shot_time(file)
+        exif, taken_at = content_type == "image/jpeg" ? ExifSummary.read(file.tempfile) : [ nil, nil ]
+        # EXIF が無ければアップロード日時。日付フォルダがずれないよう日本時間で (UTC だと 0〜9 時が前日になる)
+        shot_at = taken_at || ExifSummary::ZONE.now
         dest = folder_path.presence&.then { |p| normalize(p) } || auto_folder_path(shot_at)
         register_first_creator!(dest, owner_for_new_paths || uploader)
 
@@ -33,7 +33,7 @@ class PhotoUploader
           file_name: sanitize_name(file.original_filename),
           title: file.original_filename.to_s.presence || "photo",
           taken_at: shot_at,
-          exif: nil
+          exif: exif
         )
         photo.image.attach(io: file.to_io, filename: photo.file_name,
                            content_type: content_type)
@@ -68,19 +68,6 @@ class PhotoUploader
     end
 
     type
-  end
-
-  def self.infer_shot_time(file)
-    if file.content_type.to_s.include?("jpeg") || file.original_filename.to_s.downcase.end_with?(".jpg", ".jpeg")
-      exif = EXIFR::JPEG.new(file.tempfile.tap(&:rewind))
-      time = exif.date_time_original || exif.date_time
-      file.tempfile.rewind
-      return time if time
-    end
-    Time.current
-  rescue EXIFR::MalformedJPEG, StandardError
-    file.tempfile.rewind
-    Time.current
   end
 
   def self.auto_folder_path(time)
