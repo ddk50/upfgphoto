@@ -1,18 +1,22 @@
 require "rails_helper"
 
 RSpec.describe "写真 API" do
+  include ActiveSupport::Testing::TimeHelpers
+
   let!(:a) { User.create!(name: "A", nickname: "a", role: "user", status: "approved") }
   let!(:b) { User.create!(name: "B", nickname: "b", role: "user", status: "approved") }
   let!(:admin) { User.create!(name: "管", nickname: "adm", role: "admin", status: "approved") }
 
   describe "POST /api/v1/photos" do
-    it "folder_path 未指定なら撮影日(フォールバック=今日)の /yyyy/mm/dd に自動振り分け (ADR-014)" do
+    it "folder_path 未指定なら撮影日(フォールバック=今日)の /yyyy年/mm月/dd日 に自動振り分け、月日はゼロ埋め (ADR-014)" do
       login_as(a)
-      post "/api/v1/photos", params: { files: [ fake_jpg("x.jpg") ] }
+      travel_to(Time.zone.local(2026, 8, 1, 12, 0)) do
+        post "/api/v1/photos", params: { files: [ fake_jpg("x.jpg") ] }
+      end
 
       expect(response).to have_http_status(:created)
       photo = Photo.last
-      expect(photo.folder_path).to eq("/" + Time.current.strftime("%Y/%m/%d"))
+      expect(photo.folder_path).to eq("/2026年/08月/01日")
       expect(photo.image).to be_attached
     end
 
