@@ -12,7 +12,7 @@ COPY frontend/ ./
 RUN npm run build
 
 # --- base -------------------------------------------------------------------
-FROM ruby:4.0.1-slim AS base
+FROM ruby:4.0.10-slim AS base
 WORKDIR /app
 ENV RAILS_ENV=production \
     BUNDLE_DEPLOYMENT=1 \

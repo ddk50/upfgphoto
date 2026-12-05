@@ -8,7 +8,7 @@ SPA（`../frontend`）へ JSON を返し、本番では React ビルドと共有
 
 ## スタック
 
-- **Ruby 4.0.1**（rbenv） / **Rails 8.1**
+- **Ruby 4.0.10**（rbenv） / **Rails 8.1**
 - **MySQL 8**（adapter: `trilogy`）。開発・テスト・ステージング・本番すべて MySQL に統一（ADR-021）
 - **ActiveStorage**（Disk サービス）で写真原本と variant を保存
 - 認証: Google OAuth（`omniauth-google-oauth2`）。session cookie ベース、書き込みは CSRF 検証
@@ -16,7 +16,7 @@ SPA（`../frontend`）へ JSON を返し、本番では React ビルドと共有
 
 ## セットアップ（ローカル開発）
 
-前提: rbenv で Ruby 4.0.1、Docker（MySQL 用）。
+前提: rbenv で Ruby 4.0.10、Docker（MySQL 用）。
 
 ```bash
 # 1. MySQL 8.4 を起動（uprun_development / _test / _staging を自動作成）
