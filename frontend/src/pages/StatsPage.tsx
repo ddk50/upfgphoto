@@ -188,13 +188,13 @@ function Donut({
   const rOuter = 110
   const rInner = 72
 
+  const paths: { slice: (typeof slices)[number]; d: string }[] = []
   let angle = -90
-  const paths = slices.map((s) => {
+  for (const s of slices) {
     const sweep = (s.count / total) * 360
-    const d = annulusPath(c, c, rOuter, rInner, angle, angle + sweep)
+    paths.push({ slice: s, d: annulusPath(c, c, rOuter, rInner, angle, angle + sweep) })
     angle += sweep
-    return { slice: s, d }
-  })
+  }
 
   return (
     <div className="relative">

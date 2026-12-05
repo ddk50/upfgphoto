@@ -51,6 +51,6 @@
 ## 規約
 
 - 新規フロントエンドコードは TypeScript 必須
-- frontend: `npm run build`（tsc 込み）と `npm test` を通してから完了とする
+- frontend: `npm run lint`・`npm run build`（tsc 込み）・`npm test` を通してから完了とする（3つとも CI で実行）
 - 大きめの実装は方向性をすり合わせてから着手（ユーザの明示的な好み）
 - テストの describe/it には対応する ADR 番号を明記する（例: `(ADR-019)`）。対応 ADR が無い・番号が曖昧な場合は付けない（誤付与より無記載）
