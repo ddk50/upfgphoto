@@ -10,14 +10,13 @@
 - 同じ VPS に takaha.si / thethirdofmay.jp（`~/repos/takahashi`）と comiket 系が同居している。**https-portal の再作成は全ドメインが一瞬止まる**ので注意
 - ETL 本番実行済み（写真 26,684 枚 / 欠損 0 / 件数突合 4/4 OK）。**デプロイは必ずサーバ上で `~/repos/uprun/bin/deploy`**（compose で直接作り直すと、https-portal が旧コンテナの IP を掴んだまま 502 になる。スクリプトが healthy 待ち → https-portal の reload まで行う）
 - ゴミ箱の日次パージは ubuntu の crontab（4:00 JST）、結果は Discord Webhook に投稿（ADR-022 追補）
-- 運用手順・ロールバックは `docs/MIGRATION.md`
+- 運用手順は `docs/MIGRATION.md`。旧システムへの切り戻しは不可（旧データ・旧コンテナは削除済み。旧写真の控えは手元 PC の `D:\uprun_backup` のみ）
 
 **残タスク**:
 1. 最初の admin の Google 紐付け（`docs/MIGRATION.md` §5 のブートストラップ手順）と切替後の動作確認チェックリスト
 2. ETL レポートの nickname 不整合5件 (46malonu, celeron1ghz, c5vecco, MooncraftShiden, Akiba_univ) の expires_at 手動判断
 3. MySQL の定期バックアップ（mysqldump の cron 化, ADR-028）
-4. 安定稼働を確認したら旧 `~/repos/upfgphoto/data/prod`（135GB）を削除（バックアップは手元 PC の `D:\uprun_backup`）
-5. ステージングのサーバ設置場所は未定 (構成コードは staging 環境として準備済み)
+4. ステージングのサーバ設置場所は未定 (構成コードは staging 環境として準備済み)
 
 **本番切替後に回すと決めたもの**:
 - **フォルダの階層移動**（`/a/b/c` → `/x/y/c`）。リネーム（ADR-023, `FolderRenamer`）は実装済みだが移動は意図的にスコープ外。機構は同じ「folder_path 接頭辞の前置換」で済む一方、権限設計が別物なので実装時は以下に注意:

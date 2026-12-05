@@ -145,9 +145,8 @@ docker compose -f compose.production.yaml run --rm \
 ## 6. 公開とロールバック
 
 - 公開 = https-portal の `DOMAINS` を `uprun_app` に向けて再作成（DNS は旧来どおり takaha.si を指しており変更不要）
-- **ロールバック**: 旧コンテナ（`upfgphoto-uprun_nginx-1` / `upfgphoto-uprun_puma-1`）は停止のみで削除していない。
-  https-portal の `DOMAINS` を `uprun.upfg.net -> http://uprun_nginx:80` に戻し、旧2コンテナを `docker start` すれば復帰できる
-  （切替前の compose は `~/host-docker-compose.yml.before-switch`）。新側で発生したアップロードは旧に戻らない
+- **ロールバック**: 旧システムへの切り戻しは**不可**（2026-12-05 に全数検査のうえ旧 `data/prod` と旧コンテナ・イメージを削除済み）。
+  旧写真は手元 PC の `D:\uprun_backup` にのみ残る。新 uprun 側の障害は ETL の再実行（入力は D: から戻す）で復旧する
 - **バックアップ**: 旧本番の `data/`（135GB）・`db/`・各 compose / 設定は 2026-12-05 時点で手元 PC の `D:\uprun_backup` に取得済み
-- [ ] 安定稼働を確認したら旧 `~/repos/upfgphoto/data/prod`（135GB）を削除してディスクを空ける（D: にバックアップあり, ADR-028）
+- [x] 旧 `~/repos/upfgphoto/data/prod`（135GB）と旧 uprun コンテナ・イメージを削除（2026-12-05。事前に ActiveStorage 27,599 件をチェックサムで全数検査し全一致。空き 61GB → 196GB）
 - [ ] MySQL の定期バックアップ（`mysqldump` の cron 化）— ADR-028 の残課題
