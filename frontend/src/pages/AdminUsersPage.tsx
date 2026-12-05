@@ -28,6 +28,7 @@ import { useSession } from "@/contexts/SessionContext"
 import { api, type AdminUser, type ApiUser, type PendingUser } from "@/lib/api"
 import { MIGRATION_LABEL, migrationStatus, type MigrationStatus } from "@/lib/providers"
 import { cn } from "@/lib/utils"
+import { UserAvatar } from "@/components/layout/UserAvatar"
 
 export function AdminUsersPage() {
   const { isAdmin } = useSession()
@@ -295,13 +296,7 @@ export function AdminUsersPage() {
 function UserIdentity({ user, showId }: { user: AdminUser; showId?: boolean }) {
   return (
     <div className="flex items-center gap-3">
-      {user.avatarUrl ? (
-        <img src={user.avatarUrl} alt={user.name} className="size-9 shrink-0 rounded-full object-cover" />
-      ) : (
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted">
-          <UserIcon className="size-4 text-muted-foreground" />
-        </span>
-      )}
+      <UserAvatar src={user.avatarUrl} name={user.name} className="size-9" textClassName="text-sm" />
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-medium">{user.name}</span>

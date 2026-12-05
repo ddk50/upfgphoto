@@ -3,6 +3,7 @@ import type { Photo } from "@/types"
 import { Calendar, Camera, Folder, Link2, Tag, UserCircle } from "lucide-react"
 import { ACCESS_MODE_ICON } from "@/components/access/modeIcons"
 import { serializeTagsParam } from "@/lib/search"
+import { UserAvatar } from "@/components/layout/UserAvatar"
 
 type PhotoMetaPanelProps = {
   photo: Photo
@@ -114,13 +115,14 @@ function UploaderRow({ photo }: { photo: Photo }) {
   }
   return (
     <div className="flex items-start gap-3">
-      {photo.isMine || !photo.uploaderAvatarUrl ? (
+      {photo.isMine ? (
         <UserCircle className="mt-0.5 size-4 text-muted-foreground" />
       ) : (
-        <img
+        <UserAvatar
           src={photo.uploaderAvatarUrl}
-          alt={photo.uploaderName ?? ""}
-          className="mt-0.5 size-4 rounded-full object-cover"
+          name={photo.uploaderName ?? "不明"}
+          className="mt-0.5 size-4"
+          textClassName="text-[9px]"
         />
       )}
       <div className="min-w-0 flex-1">

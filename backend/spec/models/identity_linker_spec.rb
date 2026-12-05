@@ -24,6 +24,14 @@ RSpec.describe IdentityLinker do
     expect(legacy.reload.email).to eq("new@example.com")
   end
 
+  it "pending の Google アイコンを引き継ぎ、旧 Twitter アイコン (404) を置き換える" do
+    legacy.update!(avatar_url: "https://pbs.twimg.com/profile_images/1/old_normal.jpg")
+    pending.update!(avatar_url: "https://lh3.googleusercontent.com/a/new")
+
+    described_class.link!(pending_user: pending, target_user: legacy)
+    expect(legacy.reload.avatar_url).to eq("https://lh3.googleusercontent.com/a/new")
+  end
+
   it "target に既に email があれば上書きしない (Google 側の email はヒント扱い)" do
     legacy.update!(email: "old@example.com")
 

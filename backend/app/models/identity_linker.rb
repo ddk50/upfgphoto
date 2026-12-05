@@ -17,6 +17,8 @@ class IdentityLinker
     ActiveRecord::Base.transaction do
       google.update!(user: target_user)
       target_user.update!(email: google.email) if target_user.email.blank? && google.email.present?
+      # pending 作成時に入れた Google のアイコンを引き継ぐ (旧システム由来の Twitter アイコンは既に 404)
+      target_user.update!(avatar_url: pending_user.avatar_url) if pending_user.avatar_url.present?
       pending_user.reload.destroy!
     end
     target_user

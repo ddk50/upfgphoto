@@ -17,6 +17,7 @@ class SessionsController < ApplicationController
       return
     end
 
+    refresh_avatar!(user, auth.info&.image)
     session[:user_id] = user.id
     redirect_to user.pending? ? "/pending" : "/"
   end
@@ -41,6 +42,12 @@ class SessionsController < ApplicationController
   end
 
   private
+
+  # アイコンは毎回 Google の最新に合わせる。旧システムから移った人は Twitter 時代の URL
+  # (既に 404) のままだったため、紐付け後の初ログインで Google のアイコンに置き換わる
+  def refresh_avatar!(user, image)
+    user.update_column(:avatar_url, image) if image.present? && user.avatar_url != image
+  end
 
   def create_pending_user!(auth)
     ActiveRecord::Base.transaction do

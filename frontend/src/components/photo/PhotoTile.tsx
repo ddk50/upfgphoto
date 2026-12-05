@@ -2,8 +2,9 @@ import { Link2 } from "lucide-react"
 import type { Photo } from "@/types"
 import { Checkbox } from "@/components/ui/checkbox"
 import { cn } from "@/lib/utils"
+import { UserAvatar } from "@/components/layout/UserAvatar"
 
-export type UploaderAvatarInfo = { avatarUrl: string; name: string } | "guest"
+export type UploaderAvatarInfo = { avatarUrl: string | null; name: string } | "guest"
 
 type PhotoTileProps = {
   photo: Photo
@@ -79,11 +80,12 @@ export function PhotoTile({
               <Link2 className="size-3" />
             </span>
           ) : (
-            <img
+            <UserAvatar
               src={uploaderAvatar.avatarUrl}
-              alt={uploaderAvatar.name}
+              name={uploaderAvatar.name}
               title={`${uploaderAvatar.name} がアップロード`}
-              className="size-5 rounded-full object-cover ring-1 ring-white/80 shadow"
+              className="size-5 ring-1 ring-white/80 shadow"
+              textClassName="text-[10px]"
             />
           )}
         </span>

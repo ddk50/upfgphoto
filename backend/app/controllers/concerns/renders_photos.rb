@@ -19,7 +19,9 @@ module RendersPhotos
       tags: photo.tags.map(&:name),
       exif: photo.exif,
       uploader: {
-        id: photo.user.id, name: photo.user.name, avatar_url: photo.user.avatar_url
+        id: photo.user.id, name: photo.user.name, avatar_url: photo.user.avatar_url,
+        # アイコンの有無ではゲストを判別できない (アイコン未設定のユーザもいる) ので明示する (ADR-010)
+        is_guest: photo.user.guest_system?
       },
       is_mine: current_user&.id == photo.user_id,
       can_delete: current_user.present? &&

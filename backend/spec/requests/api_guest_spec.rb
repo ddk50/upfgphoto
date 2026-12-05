@@ -51,4 +51,16 @@ RSpec.describe "ゲスト API (ADR-008/009/010)" do
     expect(photo.folder_path).to eq("/共有ルート/持ち寄り")
     expect(FolderOwner.find_by(folder_path: "/共有ルート/持ち寄り").user).to eq(a)
   end
+
+  it "ゲストのアップロードは写真 API で uploader.is_guest になる (アイコンの有無では判別しない)" do
+    post "/api/v1/g/#{link.token}/photos", params: { files: [ fake_jpg("g.jpg") ] }
+    guest_photo = Photo.order(:id).last
+    own_photo = Photo.find_by!(file_name: "1.jpg") # a のアップロード (アイコン未設定)
+
+    login_as(a)
+    get "/api/v1/photos/#{guest_photo.id}"
+    expect(response.parsed_body["uploader"]["is_guest"]).to be true
+    get "/api/v1/photos/#{own_photo.id}"
+    expect(response.parsed_body["uploader"]).to include("is_guest" => false, "avatar_url" => nil)
+  end
 end
