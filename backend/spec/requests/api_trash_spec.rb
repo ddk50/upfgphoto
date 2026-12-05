@@ -76,6 +76,69 @@ RSpec.describe "ゴミ箱 (論理削除, ADR-022)" do
     end
   end
 
+  describe "管理者が他人の写真をゴミ箱に入れたとき (ADR-022)" do
+    # ゴミ箱の表示範囲は「誰が消したか」ではなく写真の所有者で決まる (本人 + admin は全員分)。
+    # 復元は deleted_at を戻すだけで、誰が復元しても所有者は変わらない
+    let!(:uploaded) do
+      login_as(a)
+      post "/api/v1/photos", params: { files: [ fake_jpg("a.jpg") ], folder_path: "/x" }
+      Photo.find(response.parsed_body["photos"].first["id"])
+    end
+
+    before do
+      login_as(admin)
+      delete "/api/v1/photos/#{uploaded.id}"
+      expect(response).to have_http_status(:no_content)
+    end
+
+    def trash_ids_for(user)
+      login_as(user)
+      get "/api/v1/trash"
+      response.parsed_body["photos"].map { |p| p["id"] }
+    end
+
+    def expect_owned_by_a_and_back_in_folder
+      expect(uploaded.reload).not_to be_trashed
+      expect(uploaded.user).to eq(a)
+
+      login_as(a)
+      get "/api/v1/my_photos", params: { path: "/x" }
+      expect(response.parsed_body["photos"].map { |p| p["id"] }).to include(uploaded.id)
+      get "/api/v1/folders", params: { path: "/x" }
+      restored = response.parsed_body["photos"].find { |p| p["id"] == uploaded.id }
+      expect(restored["uploader"]["id"]).to eq(a.id)
+    end
+
+    it "所有者 A と管理者 X の両方のゴミ箱に表示され、無関係な一般ユーザには見えない" do
+      expect(trash_ids_for(a)).to include(uploaded.id)
+      expect(trash_ids_for(admin)).to include(uploaded.id)
+      expect(trash_ids_for(b)).not_to include(uploaded.id)
+
+      login_as(a)
+      get "/api/v1/trash"
+      in_trash = response.parsed_body["photos"].find { |p| p["id"] == uploaded.id }
+      expect(in_trash["uploader"]["id"]).to eq(a.id)
+    end
+
+    it "所有者 A が復元すると、所有者は A のままフォルダに戻る" do
+      login_as(a)
+      post "/api/v1/trash/#{uploaded.id}/restore"
+      expect(response).to have_http_status(:ok)
+
+      expect_owned_by_a_and_back_in_folder
+    end
+
+    it "管理者 X が復元しても、所有者は X ではなく A のままフォルダに戻る" do
+      login_as(admin)
+      post "/api/v1/trash/#{uploaded.id}/restore"
+      expect(response).to have_http_status(:ok)
+
+      expect_owned_by_a_and_back_in_folder
+      expect(trash_ids_for(a)).not_to include(uploaded.id)
+      expect(trash_ids_for(admin)).not_to include(uploaded.id)
+    end
+  end
+
   describe "trash:purge (日次パージ)" do
     before { Rails.application.load_tasks unless Rake::Task.task_defined?("trash:purge") }
 
