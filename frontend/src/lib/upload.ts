@@ -9,7 +9,8 @@ export function buildAutoFolderPath(date: Date): string {
   const y = date.getFullYear().toString().padStart(4, "0")
   const m = (date.getMonth() + 1).toString().padStart(2, "0")
   const d = date.getDate().toString().padStart(2, "0")
-  return `/${y}/${m}/${d}`
+  // backend の PhotoUploader.auto_folder_path と同じ形式 (実際の保存先は backend が EXIF から決める)
+  return `/${y}年/${m}月/${d}日`
 }
 
 export type AutoFolderBucket = {

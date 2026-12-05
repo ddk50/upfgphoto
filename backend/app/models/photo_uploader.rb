@@ -1,7 +1,7 @@
 require "exifr/jpeg"
 
 # アップロード処理:
-# - folder_path 未指定なら EXIF 撮影日から /yyyy/mm/dd に自動振り分け (ADR-014)
+# - folder_path 未指定なら EXIF 撮影日から /yyyy年/mm月/dd日 に自動振り分け (ADR-014)
 # - 新規に実体化されたパスへ first-creator オーナーを記録 (ADR-019)。
 #   guest アップロードは最も近い既存祖先のオーナーに帰属
 class PhotoUploader
@@ -84,7 +84,8 @@ class PhotoUploader
   end
 
   def self.auto_folder_path(time)
-    "/" + time.strftime("%Y/%m/%d")
+    # 旧システム由来の「/2015年/10月」などと同じく単位付き。月日はゼロ埋めして名前順＝日付順にする
+    time.strftime("/%Y年/%m月/%d日")
   end
 
   # dest とその祖先のうち「まだ写真が存在しないパス」にオーナーを記録する。
