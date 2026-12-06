@@ -12,11 +12,14 @@ import { SharedFoldersPage } from "@/pages/SharedFoldersPage"
 import { StatsPage } from "@/pages/StatsPage"
 import { TrashPage } from "@/pages/TrashPage"
 import { GuestFolderPage } from "@/pages/GuestFolderPage"
+import { RouteErrorPage } from "@/pages/RouteErrorPage"
 
 export const router = createBrowserRouter([
   {
     path: "/",
     Component: RootShell,
+    // 子ルートの例外・存在しない URL もここで受ける (ErrorBoundary は最寄りの祖先に効く)
+    ErrorBoundary: RouteErrorPage,
     children: [
       {
         Component: App,
