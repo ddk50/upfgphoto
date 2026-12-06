@@ -2,9 +2,13 @@
 # 本番イメージ (ADR-025 / docs/MIGRATION.md)
 # React ビルドを Rails の public/ に焼き込み、Rails (Puma + Thruster) が
 # API・SPA・共有リンク OGP をすべて配信する。TLS 終端は手前の既設 nginx リバプロ
+#
+# ベースイメージは digest で固定する。公式イメージは同じタグのまま OS パッケージの修正で
+# 作り直されるので、digest が変わるたびに Dependabot が PR を出す (.github/dependabot.yml)。
+# digest が変わると以降の層も作り直しになり、apt-get で入れる libvips 等も最新になる
 
 # --- frontend: React ビルド -------------------------------------------------
-FROM node:24-slim AS frontend
+FROM node:24-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS frontend
 WORKDIR /frontend
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
@@ -12,7 +16,7 @@ COPY frontend/ ./
 RUN npm run build
 
 # --- base -------------------------------------------------------------------
-FROM ruby:4.0.10-slim AS base
+FROM ruby:4.0.10-slim@sha256:ccc3afdcf3fdf474e7faea6b82ee071e5744c1c045bbf126cc9ecd407f8ce0df AS base
 WORKDIR /app
 ENV RAILS_ENV=production \
     BUNDLE_DEPLOYMENT=1 \

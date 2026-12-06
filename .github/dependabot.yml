@@ -1,6 +1,7 @@
 # 依存ライブラリの更新 PR。backend (bundler) と frontend (npm) は常に別々の PR になる。
 # 通常の更新は週 1 回、major / minor / patch をすべてまとめて ecosystem ごとに 1 PR。
 # 脆弱性の修正 (security updates) は見つかり次第、ecosystem ごとにまとめて 1 PR。
+# Dockerfile のベースイメージ (Ruby / Node と OS パッケージ) は毎日確認し、変わっていれば 1 PR。
 # master にマージすると、CI 通過後の翌朝 04:30 JST に本番へデプロイされる (deploy.yml)
 # まとめた 1 つが壊れると全体がマージできないので、上流が未対応の major は ignore で見送る (対応したら外す)
 version: 2
@@ -45,4 +46,26 @@ updates:
         patterns: ["*"]
       frontend:
         applies-to: version-updates
+        patterns: ["*"]
+
+  # Dockerfile の FROM (digest 固定)。タグの更新 (ruby 4.0.10 → 4.0.11 など) に加え、同じタグのまま
+  # OS パッケージの修正で作り直された digest の更新も PR になる。Docker イメージには
+  # security updates の仕組みが無いので、間隔を毎日にして代わりにする
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: daily
+      time: "09:00"
+      timezone: Asia/Tokyo
+    commit-message:
+      prefix: "docker"
+    ignore:
+      # frontend のビルド用。Node の major は LTS (偶数) に上げるときに手で変える
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
+      # Ruby の minor / major は gem の対応確認が要るので手で上げる。patch と digest だけ受ける
+      - dependency-name: ruby
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+    groups:
+      docker:
         patterns: ["*"]
