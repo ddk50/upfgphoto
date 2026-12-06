@@ -197,6 +197,7 @@ function adaptPhoto(p: ApiPhoto): AdaptedPhoto {
     uploaderAvatarUrl: p.uploader.avatar_url,
     url: p.urls?.large ?? p.urls?.original ?? PLACEHOLDER_IMAGE,
     thumbnailUrl: p.urls?.small ?? PLACEHOLDER_IMAGE,
+    downloadUrl: downloadUrl(p.urls),
     path: p.path,
     title: p.title,
     description: p.description ?? undefined,
@@ -211,12 +212,19 @@ function adaptPhoto(p: ApiPhoto): AdaptedPhoto {
   }
 }
 
+// 原本の URL に download=1 を付けると、サーバが保存用 (Content-Disposition: attachment) で返す
+function downloadUrl(urls: { original: string } | null): string | undefined {
+  if (!urls) return undefined
+  return `${urls.original}${urls.original.includes("?") ? "&" : "?"}download=1`
+}
+
 function adaptGuestPhoto(p: ApiGuestPhoto): AdaptedPhoto {
   return {
     id: String(p.id),
     uploaderId: "guest_anonymous",
     url: p.urls?.large ?? p.urls?.original ?? PLACEHOLDER_IMAGE,
     thumbnailUrl: p.urls?.small ?? PLACEHOLDER_IMAGE,
+    downloadUrl: downloadUrl(p.urls),
     path: p.file_name,
     title: p.title,
     description: p.description ?? undefined,

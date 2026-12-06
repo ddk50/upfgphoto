@@ -20,6 +20,7 @@ module ServesPhotoImage
   # photo の画像を variant で送る。認可はこのメソッドの外で済ませること。
   # public_cache: 認証経路は false (private = 共有キャッシュに載せない)、
   #               トークン経路は true (トークン自体が capability)
+  # 原本に download=1 が付いていれば保存用 (Content-Disposition: attachment) で返す (ライトボックスの保存ボタン)
   def send_photo_image(photo, variant, public_cache:)
     variant = "small" unless VARIANTS.include?(variant)
     blob =
@@ -28,8 +29,9 @@ module ServesPhotoImage
       else
         photo.image.variant(variant.to_sym).processed.image.blob
       end
+    disposition = variant == "original" && params[:download] == "1" ? "attachment" : "inline"
     expires_in 1.hour, public: public_cache
     send_file blob.service.path_for(blob.key),
-              type: blob.content_type, disposition: "inline", filename: blob.filename.to_s
+              type: blob.content_type, disposition: disposition, filename: blob.filename.to_s
   end
 end

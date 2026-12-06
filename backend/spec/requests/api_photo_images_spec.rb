@@ -53,6 +53,39 @@ RSpec.describe "写真実体の配信 API (認可, ADR-026)" do
       end
     end
 
+    context "保存用のダウンロード (download=1)" do
+      let!(:photo) { photo_with_image(user: owner, folder_path: "/pub") }
+
+      before { login_as(outsider) }
+
+      it "原本は attachment (元のファイル名) で返り、中身は表示用と同じ" do
+        get "/api/v1/photos/#{photo.id}/image", params: { variant: "original", download: "1" }
+        expect(response).to have_http_status(:ok)
+        expect(response.headers["Content-Disposition"]).to start_with("attachment")
+        expect(response.headers["Content-Disposition"]).to include('filename="p.png"')
+        expect(response.body).to eq(PNG_1X1)
+      end
+
+      it "download が無ければ従来どおり inline (ライトボックスの表示)" do
+        get "/api/v1/photos/#{photo.id}/image", params: { variant: "original" }
+        expect(response.headers["Content-Disposition"]).to start_with("inline")
+      end
+
+      it "縮小版 (small / large) は download=1 でも inline のまま" do
+        get "/api/v1/photos/#{photo.id}/image", params: { variant: "large", download: "1" }
+        expect(response.headers["Content-Disposition"]).to start_with("inline")
+      end
+
+      it "見えない写真は download=1 でも 404 (認可は表示と同じ)" do
+        hidden = photo_with_image(user: owner, folder_path: "/secret")
+        FolderOwner.create!(folder_path: "/secret", user: owner)
+        rule = AccessRule.create!(folder_path: "/secret", mode: "restricted")
+        AccessRuleMember.create!(access_rule: rule, user: owner)
+        get "/api/v1/photos/#{hidden.id}/image", params: { variant: "original", download: "1" }
+        expect(response).to have_http_status(:not_found)
+      end
+    end
+
     context "restricted フォルダの写真 (核: ログイン済みでも可否が分かれる)" do
       let!(:photo) { photo_with_image(user: owner, folder_path: "/secret") }
 
@@ -134,6 +167,12 @@ RSpec.describe "写真実体の配信 API (認可, ADR-026)" do
       get "/api/v1/g/#{link.token}/photos/#{root_photo.id}/image", params: { variant: "original" }
       expect(response).to have_http_status(:ok)
       expect(response.body).to eq(PNG_1X1)
+    end
+
+    it "原本の download=1 は attachment で返る (共有リンクの閲覧者も保存できる)" do
+      get "/api/v1/g/#{link.token}/photos/#{root_photo.id}/image", params: { variant: "original", download: "1" }
+      expect(response).to have_http_status(:ok)
+      expect(response.headers["Content-Disposition"]).to start_with("attachment")
     end
 
     it "サブフォルダの写真も 200" do

@@ -12,6 +12,8 @@ export type Photo = {
   uploaderId: string
   url: string
   thumbnailUrl: string
+  /** 原本を保存用 (attachment) で取る URL。画像が無い写真は undefined */
+  downloadUrl?: string
   path: string
   title: string
   description?: string
