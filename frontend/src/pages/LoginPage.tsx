@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/input"
 import { useSession } from "@/contexts/SessionContext"
 import { api } from "@/lib/api"
 import { BrandLogo } from "@/components/layout/BrandLogo"
+import loginBg1280 from "@/assets/login-bg-1280.jpg"
+import loginBg2560 from "@/assets/login-bg-2560.jpg"
 
 export function LoginPage() {
   const { devLogin } = useSession()
@@ -43,9 +45,19 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-svh items-center justify-center bg-background p-4">
-      <div className="w-full max-w-sm space-y-6">
-        <div className="text-center space-y-3">
+    <div className="relative flex min-h-svh items-center justify-center bg-background p-4">
+      {/* 背景の写真。縦長の画面では左右が切れるので、左寄りの船が残るよう横位置を 20% にする。
+          縦長では高さ基準で引き伸ばされる (幅 = 高さ x 4/3) ので sizes もそれに合わせる */}
+      <img
+        src={loginBg1280}
+        srcSet={`${loginBg1280} 1280w, ${loginBg2560} 2560w`}
+        sizes="(max-aspect-ratio: 4/3) 134vh, 100vw"
+        alt=""
+        aria-hidden="true"
+        className="fixed inset-0 size-full object-cover object-[20%_50%]"
+      />
+      <div className="relative w-full max-w-sm space-y-6">
+        <div className="text-center space-y-3 rounded-2xl bg-background/75 px-4 py-4 backdrop-blur-sm">
           <div className="space-y-1.5">
             <h1 className="flex justify-center">
               <BrandLogo className="h-10 w-auto" />
@@ -84,7 +96,7 @@ export function LoginPage() {
         </div>
 
         {import.meta.env.DEV && (
-          <div className="rounded-2xl border border-dashed p-4 space-y-2">
+          <div className="rounded-2xl border border-dashed bg-background/80 p-4 space-y-2">
             <p className="text-xs font-medium text-muted-foreground">開発用ログイン（dev 環境のみ）</p>
             <div className="flex gap-2">
               <Input
