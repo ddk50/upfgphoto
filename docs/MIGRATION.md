@@ -152,6 +152,22 @@ healthy 待ち → https-portal reload → 疎通確認）を実行し、成否�
   `docker exec host-https-portal-1 nginx -s reload`（reload なので他ドメインは止まらない）
 - takahashi（takaha.si / thethirdofmay.jp）にも同じ `bin/deploy` がある
 
+## 5.6 本番のログを見る
+
+app コンテナ（Thruster のリクエスト JSON と Rails のログ）はホストの **journald** に出している（`compose.production.yaml` の `logging`）。
+デプロイでコンテナを作り直しても消えず、容量はホストの journald の上限（現状 4G）で古いものから消える。ubuntu は `adm` グループなので sudo 不要。
+
+```bash
+journalctl -t uprun_app -f                              # 追いかける
+journalctl -t uprun_app --since "1 hour ago" --no-pager # 直近 1 時間 (--since "2026-12-06 00:00" も可)
+journalctl -t uprun_app --since today -o cat | grep -v '"path":"/up"'   # 本文だけ・ヘルスチェック除外
+journalctl -t uprun_app --since today -o cat | grep '"status":5'        # 500 系
+```
+
+- 1 リクエストを追うときは `request_id` で grep する（Thruster の JSON と Rails の `[request_id]` の両方に出る）
+- `docker logs uprun_app` も使えるが、今のコンテナの分だけ（デプロイ前の分は journalctl で見る）
+- MySQL（`uprun_db`）は Docker 既定の json-file のまま（変えると DB コンテナの作り直しになるため）
+
 ## 6. 公開とロールバック
 
 - 公開 = https-portal の `DOMAINS` を `uprun_app` に向けて再作成（DNS は旧来どおり takaha.si を指しており変更不要）

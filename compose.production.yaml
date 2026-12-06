@@ -29,6 +29,13 @@ services:
       db:
         condition: service_healthy
     restart: always
+    # ログ (Thruster のリクエスト JSON + Rails) はホストの journald へ。json-file と違いコンテナを
+    # 作り直しても (= 毎回のデプロイで) 消えず、容量はホストの journald の上限で古いものから消える。
+    # 見方は docs/MIGRATION.md §5.6 (journalctl -t uprun_app)
+    logging:
+      driver: journald
+      options:
+        tag: uprun_app
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost/up"]
       interval: 30s
