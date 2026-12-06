@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useSwipeable } from "react-swipeable"
 import { toast } from "sonner"
-import { ChevronLeft, ChevronRight, Info, Link2, Loader2, Trash2, X } from "lucide-react"
+import { ChevronLeft, ChevronRight, Download, Info, Link2, Loader2, Trash2, X } from "lucide-react"
 import type { Photo } from "@/types"
 import { Button } from "@/components/ui/button"
 import {
@@ -123,6 +123,19 @@ export function Lightbox({ photos, index, onClose, onIndexChange, onDeleted }: L
                 </div>
               </div>
               <div className="pointer-events-auto flex gap-1">
+                {photo.downloadUrl && (
+                  // 原本をそのまま保存する (サーバが attachment で返すので画面は移動しない)
+                  <Button
+                    asChild
+                    variant="ghost"
+                    size="icon"
+                    className="text-white hover:bg-white/15 hover:text-white"
+                  >
+                    <a href={photo.downloadUrl} download aria-label="ダウンロード" title="ダウンロード">
+                      <Download className="size-5" />
+                    </a>
+                  </Button>
+                )}
                 <Button
                   variant="ghost"
                   size="icon"
