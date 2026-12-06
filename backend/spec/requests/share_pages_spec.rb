@@ -25,10 +25,12 @@ RSpec.describe "GET /g/:token (共有リンクの OGP 付き HTML 配信, ADR-00
     expect(response).to have_http_status(:ok)
     expect(response.body).to include('property="og:title" content="共有"')
     expect(response.body).to include("共有フォルダ ・ 2 枚の写真")
-    # OGP のカバーはトークンスコープの配信口を指す (認可付き・クローラ取得可)
+    # OGP の画像は写真を並べた合成画像 (トークンスコープ・クローラ取得可)。v= で写真の組み合わせごとに URL が変わる
+    digest = ShareCollage.for_folder("/共有").digest
     expect(response.body).to include(
-      %(property="og:image" content="http://www.example.com/api/v1/g/#{link.token}/photos/)
+      %(property="og:image" content="http://www.example.com/api/v1/g/#{link.token}/og_image?v=#{digest}")
     )
+    expect(response.body).to include('property="og:image:width" content="1200"')
     expect(response.body).to include('name="twitter:card" content="summary_large_image"')
   end
 
@@ -37,6 +39,7 @@ RSpec.describe "GET /g/:token (共有リンクの OGP 付き HTML 配信, ADR-00
 
     expect(response.body).to include('property="og:title" content="花火"')
     expect(response.body).to include("共有フォルダ ・ 1 枚の写真")
+    expect(response.body).to include("og_image?sub=#{ERB::Util.url_encode('花火')}&amp;v=")
   end
 
   it "失効・無効トークンは OGP なしで返す (エラー表示は SPA 側の責務)" do

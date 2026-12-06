@@ -41,6 +41,8 @@ Rails.application.routes.draw do
         post "photos", to: "photos#create"
         # トークンスコープの実体配信 (OGP og:image もこれ)
         get "photos/:id/image", to: "photo_images#show", as: "photo_image"
+        # OGP 用に写真を最大 4 枚並べた合成画像 (ShareCollage)
+        get "og_image", to: "og_images#show", as: "og_image"
       end
 
       namespace :admin do

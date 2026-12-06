@@ -3,8 +3,6 @@
 # 本番では React ビルド (public/index.html) に注入して返し、
 # ビルド未配置の環境では OGP のみの最小 HTML を返す
 class SharePagesController < ActionController::Base
-  include RendersPhotos
-
   def show
     meta = og_meta
     if (index = spa_index_html)
@@ -26,10 +24,8 @@ class SharePagesController < ActionController::Base
 
     full = segments.empty? ? link.folder_path : "#{link.folder_path}/#{segments.join('/')}"
     fq = FolderQuery.new(nil, resolver: EffectiveAccessResolver::AllVisible.new)
-    children = fq.children(full)
-    photos = fq.direct_photos(full)
-    total = photos.size + children.sum(&:photo_count)
-    cover = photos.find { |p| p.image.attached? } || children.filter_map(&:cover_photo).first
+    total = fq.direct_photos(full).count + fq.children(full).sum(&:photo_count)
+    collage = ShareCollage.for_folder(full)
 
     e = ->(s) { ERB::Util.html_escape(s) }
     tags = [
@@ -39,18 +35,17 @@ class SharePagesController < ActionController::Base
       %(<meta property="og:description" content="共有フォルダ ・ #{total} 枚の写真">),
       %(<meta property="og:url" content="#{e.call(request.original_url)}">)
     ]
-    if cover && (path = cover_url(cover))
-      tags << %(<meta property="og:image" content="#{e.call(request.base_url + path)}">)
-      tags << %(<meta name="twitter:card" content="summary_large_image">)
-    else
+    if collage.empty?
       tags << %(<meta name="twitter:card" content="summary">)
+    else
+      # v= に写真の組み合わせの digest を入れる: Discord 等は URL ごとに画像をキャッシュするため
+      image = api_v1_guest_og_image_url(token: link.token, sub: segments.join("/").presence, v: collage.digest)
+      tags << %(<meta property="og:image" content="#{e.call(image)}">)
+      tags << %(<meta property="og:image:width" content="#{ShareCollage::WIDTH}">)
+      tags << %(<meta property="og:image:height" content="#{ShareCollage::HEIGHT}">)
+      tags << %(<meta name="twitter:card" content="summary_large_image">)
     end
     tags.join("\n    ")
-  end
-
-  # OGP の og:image はトークンスコープの配信口を使う (クローラは認証できない)
-  def photo_image_path(photo, variant)
-    api_v1_guest_photo_image_path(token: params[:token], id: photo.id, variant: variant)
   end
 
   def spa_index_html
