@@ -3,7 +3,8 @@ import type { FolderNode, Photo } from "@/types"
 import type { ChildInfo } from "@/lib/api"
 import { Checkbox } from "@/components/ui/checkbox"
 import { formatDateTime } from "@/lib/format"
-import { nextSort, type PhotoSort, type PhotoSortKey } from "@/lib/photoSort"
+import { nextSort, sortFolders, type PhotoSort, type PhotoSortKey } from "@/lib/photoSort"
+import { UserAvatar } from "@/components/layout/UserAvatar"
 import { cn } from "@/lib/utils"
 
 // PhotoGrid の「詳細リスト」版 (Explorer の詳細表示相当)。photo 系 props は PhotoGrid と同形。
@@ -18,7 +19,8 @@ type PhotoListViewProps = {
   selectionMode?: boolean
   selectedIds?: Set<string>
   onSelectionChange?: (next: Set<string>) => void
-  // 渡すとタイトル・撮影日時の列ヘッダがソートスイッチになる (photos はソート済みを渡すこと)
+  // 渡すとタイトル・撮影日時の列ヘッダがソートスイッチになる (photos はソート済みを渡すこと。
+  // ライトボックスの前後移動と並びを揃えるため。フォルダ行はここで並べる)
   sort?: PhotoSort
   onSortChange?: (sort: PhotoSort) => void
 }
@@ -71,7 +73,7 @@ export function PhotoListView({
           </tr>
         </thead>
         <tbody>
-          {folders.map((folder) => {
+          {sortFolders(folders, sort ?? null).map((folder) => {
             const info = folderInfo?.[folder.path]
             return (
               <tr
@@ -93,17 +95,16 @@ export function PhotoListView({
                     </span>
                   </span>
                 </td>
-                <td className={cn(CELL, "text-muted-foreground")}>—</td>
+                <td
+                  className={cn(CELL, "whitespace-nowrap tabular-nums text-muted-foreground")}
+                  title={folder.latestTakenAt ? "フォルダ内の最新の撮影日時" : undefined}
+                >
+                  {folder.latestTakenAt ? formatDateTime(folder.latestTakenAt) : "—"}
+                </td>
                 <td className={cn(CELL, "hidden text-muted-foreground md:table-cell")}>
                   {info?.ownerName && (
                     <span className="flex min-w-0 items-center gap-1.5">
-                      {info.ownerAvatarUrl && (
-                        <img
-                          src={info.ownerAvatarUrl}
-                          alt=""
-                          className="size-4 shrink-0 rounded-full object-cover"
-                        />
-                      )}
+                      <UserAvatar src={info.ownerAvatarUrl} name={info.ownerName} className="size-4" textClassName="text-[9px]" />
                       <span className="truncate">{info.ownerName}</span>
                     </span>
                   )}
@@ -156,12 +157,8 @@ export function PhotoListView({
                 </td>
                 <td className={cn(CELL, "hidden text-muted-foreground md:table-cell")}>
                   <span className="flex min-w-0 items-center gap-1.5">
-                    {photo.uploaderAvatarUrl && (
-                      <img
-                        src={photo.uploaderAvatarUrl}
-                        alt=""
-                        className="size-4 shrink-0 rounded-full object-cover"
-                      />
+                    {photo.uploaderName && (
+                      <UserAvatar src={photo.uploaderAvatarUrl} name={photo.uploaderName} className="size-4" textClassName="text-[9px]" />
                     )}
                     <span className="truncate">{photo.uploaderName ?? "—"}</span>
                   </span>

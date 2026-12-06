@@ -108,6 +108,7 @@ type ApiChild = {
   path: string
   photo_count: number
   cover_url: string | null
+  latest_taken_at: string | null
   mode: "everyone" | "restricted" | "guest"
   owner: { id: number; name: string; avatar_url: string | null } | null
   is_mine_owner: boolean
@@ -178,6 +179,7 @@ export type GuestFolderView = {
     sub: string
     photoCount: number
     coverUrl: string | null
+    latestTakenAt: string | null
     subfolderCount: number
     subfolders: { name: string; sub: string; photoCount: number; coverUrl: string | null }[]
   }[]
@@ -226,13 +228,20 @@ function adaptGuestPhoto(p: ApiGuestPhoto): AdaptedPhoto {
   }
 }
 
-function childToNode(c: { name: string; path: string; photo_count: number; cover_url?: string | null }): FolderNode {
+function childToNode(c: {
+  name: string
+  path: string
+  photo_count: number
+  cover_url?: string | null
+  latest_taken_at?: string | null
+}): FolderNode {
   return {
     name: c.name,
     path: c.path,
     children: [],
     photos: [],
     descendantPhotoCount: c.photo_count,
+    latestTakenAt: c.latest_taken_at,
     coverPhoto: c.cover_url
       ? {
           id: `cover:${c.path}`,
@@ -469,6 +478,7 @@ export const api = {
       name: string
       folders: {
         name: string; sub: string; photo_count: number; cover_url: string | null
+        latest_taken_at: string | null
         subfolder_count: number
         subfolders: { name: string; sub: string; photo_count: number; cover_url: string | null }[]
       }[]
@@ -484,6 +494,7 @@ export const api = {
         sub: f.sub,
         photoCount: f.photo_count,
         coverUrl: f.cover_url,
+        latestTakenAt: f.latest_taken_at,
         subfolderCount: f.subfolder_count,
         subfolders: f.subfolders.map((g) => ({
           name: g.name,

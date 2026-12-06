@@ -91,4 +91,6 @@ export type FolderNode = {
   photos: Photo[]
   descendantPhotoCount: number
   coverPhoto?: Photo
+  /** 配下の最新の撮影日時 (詳細リストの撮影日時ソートと表示に使う) */
+  latestTakenAt?: string | null
 }

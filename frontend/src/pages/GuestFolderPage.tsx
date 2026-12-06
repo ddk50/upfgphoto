@@ -169,6 +169,7 @@ export function GuestFolderPage() {
                 children: [],
                 photos: [],
                 descendantPhotoCount: child.photoCount,
+                latestTakenAt: child.latestTakenAt,
               }))}
               onOpenFolder={(sub) => navigate(`/g/${token}/${sub}`)}
               photos={displayPhotos}
