@@ -12,20 +12,38 @@ class ShareCollage
   HEIGHT = 630
   GAP = 4
   MAX_PHOTOS = 4
-  BIG_WIDTH = 794 # 3 枚以上のとき左の大きい写真の幅。右列は約 1/3
+  # 3 枚以上のとき左の大きい写真の幅 (左右 6:4)。Discord のカードは幅 400px 強なので、
+  # 右列を細くすると小さい写真が何の写真か分からなくなる
+  BIG_WIDTH = 716
   # レイアウトや画質を変えたら上げる (ファイル名と og:image の URL が変わり、Discord 等のキャッシュも更新される)
   VERSION = 1
   DIR = Rails.root.join("tmp/share_collages")
 
   attr_reader :photos
 
-  # folder_path の写真から選ぶ: 直下の写真 (新しい順) を優先し、足りなければサブフォルダの表紙で埋める。
+  # folder_path の写真から選ぶ: 直下の写真を優先し、足りなければサブフォルダの表紙で埋める。
   # 共有リンクの閲覧範囲 (サブツリー全体が見える) と同じく可視性の絞り込みはしない
   def self.for_folder(folder_path)
-    fq = FolderQuery.new(nil, resolver: EffectiveAccessResolver::AllVisible.new)
-    direct = fq.direct_photos(folder_path).limit(MAX_PHOTOS).to_a
-    covers = fq.children(folder_path).filter_map(&:cover_photo)
-    new((direct + covers).select { |p| p.image.attached? }.uniq(&:id).first(MAX_PHOTOS))
+    direct = spread_direct_photos(folder_path)
+    covers = FolderQuery.new(nil, resolver: EffectiveAccessResolver::AllVisible.new)
+                        .children(folder_path).filter_map(&:cover_photo).select { |p| p.image.attached? }
+    new((direct + covers).uniq(&:id).first(MAX_PHOTOS))
+  end
+
+  # 直下の写真 (新しい順) から間隔をあけて最大 4 枚。先頭 (大きい枠) は最新。
+  # 新しい順の先頭 4 枚だと連写の似た写真ばかりになりがちなため、フォルダ全体から散らして選ぶ
+  def self.spread_direct_photos(folder_path)
+    ids = Photo.kept.where(folder_path: folder_path).joins(:image_attachment)
+               .order(taken_at: :desc, id: :desc).pluck(:id)
+    picked = spread_indexes(ids.size, MAX_PHOTOS).map { |i| ids[i] }
+    Photo.with_attached_image.where(id: picked).index_by(&:id).values_at(*picked)
+  end
+
+  # 0...total から count 個を等間隔に (先頭は必ず 0)。例: total=8, count=4 → [0, 2, 4, 6]
+  def self.spread_indexes(total, count)
+    return (0...total).to_a if total <= count
+
+    Array.new(count) { |i| i * total / count }
   end
 
   def initialize(photos)

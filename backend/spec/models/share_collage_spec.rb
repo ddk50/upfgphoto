@@ -48,23 +48,25 @@ RSpec.describe ShareCollage do
   end
 
   describe "合成画像" do
-    it "4 枚以上なら新しい順に 4 枚、左に一番新しい写真を大きく、右に残り 3 枚を上から並べる" do
-      photo!("/共有", YELLOW, taken_at: 5.days.ago) # 5 枚目 (使われない)
-      photo!("/共有", BLUE, taken_at: 4.days.ago)
-      photo!("/共有", GREEN, taken_at: 3.days.ago)
-      photo!("/共有", RED.dup.tap { |c| c[2] = 120 }, taken_at: 2.days.ago)
-      newest = photo!("/共有", RED, taken_at: 1.day.ago)
+    it "直下の写真から間隔をあけて 4 枚選び (連写が並ばないように)、左に最新を大きく、右に残りを新しい順に上から並べる" do
+      # 新しい順に 8 枚。選ばれるのは 1・3・5・7 番目 (0, 2, 4, 6)
+      colors = [ RED, [ 250, 140, 0 ], BLUE, [ 120, 60, 20 ], GREEN, [ 200, 0, 200 ], YELLOW, [ 0, 200, 200 ] ]
+      photos = colors.each_with_index.map { |c, i| photo!("/共有", c, taken_at: (i + 1).days.ago) }
 
       collage = described_class.for_folder("/共有")
-      expect(collage.photos.size).to eq(4)
-      expect(collage.photos.first).to eq(newest)
+      expect(collage.photos).to eq(photos.values_at(0, 2, 4, 6))
 
       image = Vips::Image.new_from_file(collage.path.to_s)
       expect([ image.width, image.height ]).to eq([ 1200, 630 ])
-      expect_color(image, 400, 315, RED)                      # 左の大きい枠 = 最新
-      expect_color(image, 1000, 100, [ 220, 30, 120 ])        # 右上 = 2 番目
-      expect_color(image, 1000, 315, GREEN)                   # 右中 = 3 番目
-      expect_color(image, 1000, 530, BLUE)                    # 右下 = 4 番目
+      expect_color(image, 358, 315, RED)    # 左の大きい枠 (幅 716 = 左右 6:4) = 最新
+      expect_color(image, 960, 100, BLUE)   # 右上 = 3 番目に新しい
+      expect_color(image, 960, 315, GREEN)  # 右中 = 5 番目
+      expect_color(image, 960, 530, YELLOW) # 右下 = 7 番目
+    end
+
+    it "直下の写真が 4 枚以下ならすべて新しい順に使う" do
+      photos = [ RED, GREEN, BLUE ].each_with_index.map { |c, i| photo!("/共有", c, taken_at: (i + 1).days.ago) }
+      expect(described_class.for_folder("/共有").photos).to eq(photos)
     end
 
     it "直下の写真が足りなければサブフォルダの表紙で埋める" do
