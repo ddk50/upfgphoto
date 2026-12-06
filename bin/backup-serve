@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# 本番バックアップの取り出し口 (takaha.si 上)。ADR-029 / docs/MIGRATION.md §7
+#
+# バックアップ先ホストの bin/backup-pull が専用鍵で SSH してくる。authorized_keys の command= で
+# このスクリプトに固定され、送られたコマンドは SSH_ORIGINAL_COMMAND に入る。受け付けるのは次の 2 つだけ:
+#   dump                    DB 全体の mysqldump (gzip) を標準出力へ流す。DB のパスワードはサーバの外に出さない
+#   rsync --server --sender 写真実体 (data/storage) の読み出し。rrsync で読み取り専用・このディレクトリ配下に固定
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+case "${SSH_ORIGINAL_COMMAND:-}" in
+  dump)
+    # --single-transaction: 書き込みを止めずに一時点の一貫したスナップショットを取る (テーブルは InnoDB のみ)
+    docker exec uprun_db sh -c \
+      'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump -uroot --single-transaction --quick --routines --triggers --no-tablespaces --set-gtid-purged=OFF "$MYSQL_DATABASE"' |
+      gzip -c
+    ;;
+  "rsync --server --sender "*)
+    exec /usr/bin/rrsync -ro "$PWD/data/storage"
+    ;;
+  *)
+    echo "!! 受け付けないコマンドです" >&2
+    exit 2
+    ;;
+esac
