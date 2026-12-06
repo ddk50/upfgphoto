@@ -11,12 +11,14 @@
 #   保存先:       $UPRUN_BACKUP_DEST   (既定 /uprun_backup)
 #   本番:         $UPRUN_BACKUP_REMOTE (既定 ubuntu@takaha.si)
 #   鍵:           $UPRUN_BACKUP_KEY    (既定 ~/.ssh/uprun_backup_ed25519)
+#   帯域制限:     $UPRUN_BACKUP_BWLIMIT (rsync の --bwlimit。例 2m = 2MB/s。既定は無制限。初回の全量転送で使う)
 #   Discord 通知: ~/.config/uprun-backup/discord_webhook に Webhook URL を置けば成否を投稿する (任意)
 set -euo pipefail
 
 DEST=${UPRUN_BACKUP_DEST:-/uprun_backup}
 REMOTE=${UPRUN_BACKUP_REMOTE:-ubuntu@takaha.si}
 KEY=${UPRUN_BACKUP_KEY:-$HOME/.ssh/uprun_backup_ed25519}
+BWLIMIT=${UPRUN_BACKUP_BWLIMIT:-0}
 WEBHOOK_FILE=$HOME/.config/uprun-backup/discord_webhook
 SSH="ssh -i $KEY -o IdentitiesOnly=yes -o BatchMode=yes"
 
@@ -50,7 +52,7 @@ log "写真実体の rsync"
 # 保存先は CIFS なので所有者・パーミッションは持ち込まず、中身と更新日時だけ (-rt)。
 # 途中で切れたファイルは .rsync-partial に置き、本来の名前で半端なファイルを残さない
 set +e
-rsync -rt --partial-dir=.rsync-partial --modify-window=1 --stats -e "$SSH" "$REMOTE:/" "$DEST/storage/"
+rsync -rt --bwlimit="$BWLIMIT" --partial-dir=.rsync-partial --modify-window=1 --stats -e "$SSH" "$REMOTE:/" "$DEST/storage/"
 status=$?
 set -e
 # 24 = 転送中に本番側でファイルが消えた (パージ等)。次回に影響しないので成功扱い
