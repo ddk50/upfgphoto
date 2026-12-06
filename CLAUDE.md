@@ -10,20 +10,20 @@
 - 同じ VPS に takaha.si / thethirdofmay.jp（`~/repos/takahashi`）と comiket 系が同居している。**https-portal の再作成は全ドメインが一瞬止まる**ので注意
 - ETL 本番実行済み（写真 26,684 枚 / 欠損 0 / 件数突合 4/4 OK）。**デプロイは毎日 04:30 JST に自動**: `.github/workflows/deploy.yml` が、前回デプロイ以降に CI 通過済みのコミットが master に入っていればサーバの `bin/deploy` を実行し、結果を Discord に投稿する（変更なしの日は何もしない。急ぐときは Actions の Deploy を手動実行）。手動で出すときもサーバ上で `~/repos/uprun/bin/deploy`（compose で直接作り直すと、https-portal が旧コンテナの IP を掴んだまま 502 になる）
 - ゴミ箱の日次パージは ubuntu の crontab（4:00 JST）、結果は Discord Webhook に投稿（ADR-022 追補）
+- バックアップは自宅の dev.tertes.net が毎日 04:10 JST に pull（`bin/backup-pull` → `bin/backup-serve`）。保存先 `/uprun_backup` は NAS で、世代は NAS の btrfs スナップショット（05:00 JST）。手順・復元は `docs/MIGRATION.md` §7（ADR-029）
 - 運用手順は `docs/MIGRATION.md`。旧システムへの切り戻しは不可（旧データ・旧コンテナは削除済み。旧写真の控えは手元 PC の `D:\uprun_backup` のみ）
 
 **残タスク**:
 1. 最初の admin の Google 紐付け（`docs/MIGRATION.md` §5 のブートストラップ手順）と切替後の動作確認チェックリスト
 2. ETL レポートの nickname 不整合5件 (46malonu, celeron1ghz, c5vecco, MooncraftShiden, Akiba_univ) の expires_at 手動判断
-3. MySQL の定期バックアップ（mysqldump の cron 化, ADR-028）
-4. ステージングのサーバ設置場所は未定 (構成コードは staging 環境として準備済み)
+3. ステージングのサーバ設置場所は未定 (構成コードは staging 環境として準備済み)
 
 **本番切替後に回すと決めたもの**:
 - **フォルダの階層移動**（`/a/b/c` → `/x/y/c`）。リネーム（ADR-023, `FolderRenamer`）は実装済みだが移動は意図的にスコープ外。機構は同じ「folder_path 接頭辞の前置換」で済む一方、権限設計が別物なので実装時は以下に注意:
   - 移動は**アクセス制御の継承コンテキストが変わる**（リネームは変わらない）。持ち出し方向の漏洩は移動元の `can_edit_access?`（ADR-019 隷属）が自動で防ぐが、**持ち込み方向**（自分のフォルダを他人の restricted 配下へ）は隷属に入る旨の確認 UI を出すこと
   - 移動先の親にも編集権を要求する（対称性）。**自己子孫への移動（循環）の禁止**は新規バリデーションが必要
   - 移動先の未実体化中間パスは移動者を first-creator 登録（`register_first_creator!` と同じ扱い）。同名衝突は 409 で拒否（リネームと同じ）
-  - 決定時は次の空き番号の ADR として記録し（ADR-024 は型検査で使用済み）、`folder_renamer_spec` のスナップショット突合ヘルパー（`spec/support/snapshot_helpers.rb`）でホワイトボックス検証を書くこと
+  - 決定時は次の空き番号の ADR として記録し（ADR-024 は型検査、ADR-029 はバックアップで使用済み）、`folder_renamer_spec` のスナップショット突合ヘルパー（`spec/support/snapshot_helpers.rb`）でホワイトボックス検証を書くこと
 
 **ローカル開発の起動**: README.md 参照。dev ログインは画面の「開発用ログイン」に user id (1=admin tatarou1986)。MySQL は `backend/compose.yaml` (docker)。旧DB/写真原本は `~/repos/upfgphoto` (legacy ブランチ・凍結)。
 

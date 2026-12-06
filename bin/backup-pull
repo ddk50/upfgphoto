@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# 本番バックアップの取得 (バックアップ先ホストの cron で毎日 04:10 JST に実行)。ADR-029 / docs/MIGRATION.md §7
+#
+# 本番 (takaha.si) の bin/backup-serve から DB ダンプと写真実体を取ってきて、保存先に上書き・追記する。
+# 世代管理はしない (保存先の NAS が毎朝 05:00 JST に btrfs スナップショットを取る)。
+#
+# 一貫性: DB を先、写真を後に取り、写真は --delete しない (本番で消えたファイルも残す)。
+# これで DB に載っている写真のファイルは必ず保存先にある。取得中のアップロードは
+# 「ファイルだけある」状態になるが、復元時に害はない。04:00 のゴミ箱パージが終わってから動かす。
+#
+#   保存先:       $UPRUN_BACKUP_DEST   (既定 /uprun_backup)
+#   本番:         $UPRUN_BACKUP_REMOTE (既定 ubuntu@takaha.si)
+#   鍵:           $UPRUN_BACKUP_KEY    (既定 ~/.ssh/uprun_backup_ed25519)
+#   Discord 通知: ~/.config/uprun-backup/discord_webhook に Webhook URL を置けば成否を投稿する (任意)
+set -euo pipefail
+
+DEST=${UPRUN_BACKUP_DEST:-/uprun_backup}
+REMOTE=${UPRUN_BACKUP_REMOTE:-ubuntu@takaha.si}
+KEY=${UPRUN_BACKUP_KEY:-$HOME/.ssh/uprun_backup_ed25519}
+WEBHOOK_FILE=$HOME/.config/uprun-backup/discord_webhook
+SSH="ssh -i $KEY -o IdentitiesOnly=yes -o BatchMode=yes"
+
+log() { printf '%s %s\n' "$(date '+%F %T')" "$*"; }
+
+notify() {
+  [[ -r "$WEBHOOK_FILE" ]] || return 0
+  curl -fsS -m 10 -H 'Content-Type: application/json' \
+    -d "{\"content\":\"uprun backup: $1\"}" "$(cat "$WEBHOOK_FILE")" > /dev/null || true
+}
+
+trap 'log "!! 失敗しました (行 $LINENO)"; notify "❌ 失敗しました。$(hostname) のログを見てください"' ERR
+
+# 初回 (100GB 超) は日をまたぐので、前回が終わっていなければ重ねて走らせない
+mkdir -p "$HOME/.cache"
+exec 9> "$HOME/.cache/uprun-backup.lock"
+if ! flock -n 9; then
+  log "前回の実行が終わっていないのでスキップします"
+  exit 0
+fi
+
+mkdir -p "$DEST/db" "$DEST/storage"
+
+log "DB ダンプ"
+$SSH "$REMOTE" dump > "$DEST/db/uprun_production.sql.gz.tmp"
+gzip -t "$DEST/db/uprun_production.sql.gz.tmp"
+mv -f "$DEST/db/uprun_production.sql.gz.tmp" "$DEST/db/uprun_production.sql.gz"
+log "DB ダンプ完了 ($(du -h "$DEST/db/uprun_production.sql.gz" | cut -f1))"
+
+log "写真実体の rsync"
+# 保存先は CIFS なので所有者・パーミッションは持ち込まず、中身と更新日時だけ (-rt)。
+# 途中で切れたファイルは .rsync-partial に置き、本来の名前で半端なファイルを残さない
+set +e
+rsync -rt --partial-dir=.rsync-partial --modify-window=1 --stats -e "$SSH" "$REMOTE:/" "$DEST/storage/"
+status=$?
+set -e
+# 24 = 転送中に本番側でファイルが消えた (パージ等)。次回に影響しないので成功扱い
+if [[ $status -ne 0 && $status -ne 24 ]]; then
+  log "!! rsync が失敗しました (exit $status)"
+  notify "❌ 写真の rsync が失敗しました (exit $status)"
+  exit "$status"
+fi
+
+date '+%F %T %Z' > "$DEST/LAST_SUCCESS"
+log "完了"
+notify "✅ 完了 (DB $(du -h "$DEST/db/uprun_production.sql.gz" | cut -f1))"

@@ -159,4 +159,33 @@ healthy 待ち → https-portal reload → 疎通確認）を実行し、成否�
   旧写真は手元 PC の `D:\uprun_backup` にのみ残る。新 uprun 側の障害は ETL の再実行（入力は D: から戻す）で復旧する
 - **バックアップ**: 旧本番の `data/`（135GB）・`db/`・各 compose / 設定は 2026-12-05 時点で手元 PC の `D:\uprun_backup` に取得済み
 - [x] 旧 `~/repos/upfgphoto/data/prod`（135GB）と旧 uprun コンテナ・イメージを削除（2026-12-05。事前に ActiveStorage 27,599 件をチェックサムで全数検査し全一致。空き 61GB → 196GB）
-- [ ] MySQL の定期バックアップ（`mysqldump` の cron 化）— ADR-028 の残課題
+- [x] 定期バックアップ（DB と写真実体を毎日自宅の NAS へ。2026-12-06, ADR-029 / §7）
+
+## 7. バックアップと復元（ADR-029）
+
+**毎日 04:10 JST**、自宅の dev.tertes.net（`kazushi`）の cron が `bin/backup-pull` を実行し、本番から次を取ってくる。
+保存先 `/uprun_backup` は NAS（CIFS）で、**NAS が毎朝 05:00 JST に btrfs スナップショット**を取って世代になる。
+
+| 保存先 | 中身 |
+|---|---|
+| `/uprun_backup/db/uprun_production.sql.gz` | DB 全体の mysqldump（毎回上書き） |
+| `/uprun_backup/storage/` | 写真実体 `data/storage`（variant 込み。`--delete` しないので本番で消えたファイルも残る） |
+| `/uprun_backup/LAST_SUCCESS` | 最後に最後まで成功した日時 |
+
+- dev 側: スクリプトは `~/bin/uprun-backup`（リポジトリの `bin/backup-pull` のコピー。変えたら置き直す）、ログは `~/uprun-backup.log`。
+  鍵は `~/.ssh/uprun_backup_ed25519`。`~/.config/uprun-backup/discord_webhook` に Webhook URL を置けば成否を Discord に投稿する
+- 本番側: `~/.ssh/authorized_keys` でその鍵を `command="/home/ubuntu/repos/uprun/bin/backup-serve",restrict` に固定済み
+  （受け付けるのは `dump` と読み取り専用の rsync だけ）。無効化するときはその行（コメント `uprun-backup-pull`）を消す
+- 前回の実行が終わっていなければ（初回の全量転送など）次の回はスキップする
+
+### 復元
+
+1. NAS のスナップショット（`snaps-uprun/uprun_backup.<日時>`）から戻したい日の `db/` と `storage/` を選ぶ。
+   **同じスナップショットの DB と storage を組で使う**（DB が参照する写真は必ずその storage にある）
+2. 写真: `storage/` の中身を本番の `~/repos/uprun/data/storage/` へ rsync で戻す（余分なファイルがあっても害はない）
+3. DB: app を止めてから流し込む（`db.envs` の root パスワードは DB コンテナ内の環境変数で使う）
+   ```bash
+   docker compose -f compose.production.yaml stop app
+   gunzip -c uprun_production.sql.gz | docker exec -i uprun_db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot "$MYSQL_DATABASE"'
+   ~/repos/uprun/bin/deploy --no-pull   # app を作り直して https-portal を reload
+   ```

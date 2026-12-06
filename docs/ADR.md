@@ -407,3 +407,18 @@ upfgphoto（写真共有サービス, jQuery + Rails 4, 2013年頃）のフロ�
 5. ETL 入力（旧 `db/production.sqlite3` と `data/prod/`）は旧ディレクトリを `/legacy` に**読み取り専用**でマウントして直接読む（コピーしない。`.env` の `LEGACY_ROOT` で指定）
 
 **Consequences:** 新規サーバ・マネージド DB の費用が要らず、TLS も既設 https-portal に乗るだけで済む。代償として DB とアプリが同一ホストの単一障害点になり、DB バックアップは自前で取る必要がある（`mysqldump` を cron 化するのが次の課題）。ETL は写真を ActiveStorage へコピーするため一時的に約 121GB を二重に持つ。旧 `data/prod` は D: 側にバックアップ（`/mnt/d/uprun_backup`）を取ったうえで、安定稼働の確認後に削除してよい。
+
+## ADR-029: 本番バックアップは自宅側から pull し、世代管理は NAS の btrfs スナップショットに任せる
+
+**Status:** 承認済み ｜ **Date:** 2026-12-06 — ADR-028 の残課題（DB バックアップ）を写真実体まで含めて解決
+
+**Context:** 本番は takaha.si 1 台に DB（MySQL コンテナ）と写真実体（ActiveStorage Disk, 約 133GB）が同居しており（ADR-028）、旧システムの控え（手元 PC の `D:\uprun_backup`）は切替時点のものしかない。DB と写真は別々に取るしかないので、取得中のアップロード・削除で両者が食い違わないようにする必要がある。保存先には自宅の dev.tertes.net があり、`/uprun_backup` は CIFS で NAS につながっていて、NAS 側が毎朝 05:00 JST に btrfs スナップショットを取る。
+
+**Decision:**
+1. **自宅側（dev）から pull する**。takaha.si には dev 専用の鍵を `command="…/bin/backup-serve",restrict` で登録し、受け付けるのは `dump`（mysqldump を gzip して標準出力へ）と、`rrsync -ro` で `data/storage` に閉じ込めた読み取り専用の rsync だけにする。本番から自宅へは入れず、dev の鍵が漏れても本番の書き換え・シェル・DB パスワードの持ち出しはできない
+2. dev の cron が **毎日 04:10 JST** に `bin/backup-pull` を実行する（04:00 のゴミ箱パージの後、05:00 の NAS スナップショットの前。04:30 のデプロイはアプリだけを作り直すので DB ダンプとは干渉しない）
+3. **DB を先、写真を後**に取り、写真の rsync は **`--delete` しない**。DB に載っている写真のファイルは必ず保存先にあり、取得中のアップロードは「ファイルだけある」（無害）になる。DB は `--single-transaction`（全テーブル InnoDB）で書き込みを止めずに一時点を取る
+4. **世代はアプリ側で持たない**。保存先は常に最新 1 つ（DB ダンプは上書き、写真は追記）で、日付ごとの世代は NAS のスナップショットが作る
+5. 写真の variant も含める（復元直後から表示できる）。`prod.envs` / `db.envs` などの秘密情報は対象外（GitHub Secrets とサーバのみに置く方針のまま）
+
+**Consequences:** DB と写真が食い違わない状態のバックアップが毎日 NAS の世代として残り、追加費用もかからない。代償として、本番で消した写真のファイルが保存先に残り続けて容量が少しずつ増える（必要になったら DB ダンプと突き合わせて整理する）。保存先が自宅 1 か所なので、自宅側の障害と本番の障害が重なると戻せない。復元手順は `docs/MIGRATION.md` §7。
