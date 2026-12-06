@@ -73,7 +73,9 @@ export function LoginPage() {
             <input ref={tokenRef} type="hidden" name="authenticity_token" />
             <Button type="submit" className="w-full" size="lg" disabled={submitting}>
               {submitting ? <LoaderCircle className="size-4 animate-spin" /> : <LogIn className="size-4" />}
-              Google でログイン
+              {/* 文字は span で包む: ブラウザの翻訳が裸のテキストを差し替えると、隣のアイコン切り替えで
+                  React が insertBefore に失敗して画面ごと落ちる (Chrome の自動翻訳で発生) */}
+              <span>Google でログイン</span>
             </Button>
           </form>
           <p className="text-center text-xs text-muted-foreground">
