@@ -202,7 +202,7 @@ export function FolderPage({ path }: { path?: string } = {}) {
       {photoView === "list" ? (
         (hasChildren || hasPhotos) && (
           <section className="space-y-4">
-            {mineCount > 0 && mineCount < allPhotos.length && (
+            {hasPhotos && (
               <div className="flex justify-end">
                 <OwnedFilterButton
                   active={ownedFilter}
@@ -267,13 +267,11 @@ export function FolderPage({ path }: { path?: string } = {}) {
             <section className="space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-medium text-muted-foreground uppercase tracking-wide">写真</h2>
-                {mineCount > 0 && mineCount < allPhotos.length && (
-                  <OwnedFilterButton
-                    active={ownedFilter}
-                    mineCount={mineCount}
-                    onClick={toggleOwned}
-                  />
-                )}
+                <OwnedFilterButton
+                  active={ownedFilter}
+                  mineCount={mineCount}
+                  onClick={toggleOwned}
+                />
               </div>
               <PhotoGrid photos={photos} onSelect={(_p, i) => setLightboxIndex(i)} />
             </section>
@@ -313,6 +311,8 @@ export function FolderPage({ path }: { path?: string } = {}) {
   )
 }
 
+// 直下に写真があれば常に出す。混在時だけ出すとフォルダごとに出たり消えたりして見え、
+// ?owned=me のまま自分の写真が 0 枚になると絞り込みを解除できなくなるため
 function OwnedFilterButton({
   active,
   mineCount,

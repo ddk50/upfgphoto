@@ -58,10 +58,12 @@ const view: FolderView = {
   editBlocker: null,
 }
 
+let currentView: FolderView = view
+
 vi.mock("@/contexts/SessionContext", () => ({ useSession: () => ({ isAdmin: false }) }))
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>()
-  return { ...actual, api: { ...actual.api, folder: vi.fn(async () => view) } }
+  return { ...actual, api: { ...actual.api, folder: vi.fn(async () => currentView) } }
 })
 
 beforeEach(() => {
@@ -71,6 +73,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   localStorage.clear()
+  currentView = view
 })
 
 async function renderListView() {
@@ -119,5 +122,40 @@ describe("詳細リスト: フォルダと写真が混在するフォルダの�
 
     clickHeader("撮影日時") // 降順 (新しい順)
     expect(rowTitles()).toEqual(["いしがき", "あさま", "うみ", "くも", "かざん", "きく"])
+  })
+})
+
+describe("「自分のだけ」ボタン: 直下に写真があれば常に出る", () => {
+  const renderFolder = async (url = "/") => {
+    render(
+      <MemoryRouter initialEntries={[url]}>
+        <TooltipProvider>
+          <FolderPage path="/アルバム" />
+        </TooltipProvider>
+      </MemoryRouter>,
+    )
+    await screen.findByRole("heading", { name: "アルバム" })
+  }
+  const ownedButton = () => screen.queryByRole("button", { name: /自分のだけ/ })
+
+  it.each(["list", "grid"])("全部自分の写真でも出る (%s 表示)", async (mode) => {
+    localStorage.setItem("uprun:photoView", mode)
+    await renderFolder()
+    expect(ownedButton()?.textContent).toContain("自分のだけ (3)")
+  })
+
+  it("自分の写真が 0 枚でも出るので、?owned=me の絞り込みを解除できる", async () => {
+    currentView = { ...view, photos: view.photos.map((p) => ({ ...p, isMine: false })) }
+    await renderFolder("/?owned=me")
+    expect(rowTitles()).toEqual(["あさま", "いしがき", "うみ"])
+
+    fireEvent.click(ownedButton()!)
+    expect(rowTitles()).toEqual(["あさま", "いしがき", "うみ", "くも", "かざん", "きく"])
+  })
+
+  it("直下に写真が無ければ出ない (サブフォルダだけ)", async () => {
+    currentView = { ...view, photos: [] }
+    await renderFolder()
+    expect(ownedButton()).toBeNull()
   })
 })
