@@ -177,6 +177,7 @@ healthy 待ち → https-portal reload → 疎通確認）を実行し、成否�
 - 本番側: `~/.ssh/authorized_keys` でその鍵を `command="/home/ubuntu/repos/uprun/bin/backup-serve",restrict` に固定済み
   （受け付けるのは `dump` と読み取り専用の rsync だけ）。無効化するときはその行（コメント `uprun-backup-pull`）を消す
 - 前回の実行が終わっていなければ（初回の全量転送など）次の回はスキップする
+- 帯域を絞るときは `UPRUN_BACKUP_BWLIMIT=2m ~/bin/uprun-backup`（rsync の `--bwlimit`。初回の全量転送は 2MB/s で実施）
 
 ### 復元
 
