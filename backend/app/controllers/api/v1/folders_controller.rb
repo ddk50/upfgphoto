@@ -73,6 +73,8 @@ module Api
           path: child.path,
           photo_count: child.photo_count,
           cover_url: cover_url(cover),
+          # 詳細リストの撮影日時ソート用: 配下 (可視のみ) の最新の撮影日時 = 選び直す前のカバー写真の日時
+          latest_taken_at: child.cover_photo&.taken_at,
           mode: fq.resolver.effective_mode(child.path),
           owner: owner && { id: owner.id, name: owner.name, avatar_url: owner.avatar_url },
           is_mine_owner: owner&.id == current_user.id,

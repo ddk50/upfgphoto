@@ -70,6 +70,38 @@ RSpec.describe "GET /api/v1/folders (ADR-003: 仮想フォルダ)" do
     end
   end
 
+  describe "詳細リストの撮影日時ソート用 latest_taken_at" do
+    def photo_at!(path, file, taken_at)
+      p = Photo.create!(user: a, folder_path: path, file_name: file, title: file, taken_at: taken_at)
+      p.image.attach(io: StringIO.new("img-#{file}"), filename: file, content_type: "image/jpeg")
+      p
+    end
+
+    it "配下 (孫を含む) の最新の撮影日時を返す。カバーを重複回避で選び直しても日時は最新のまま" do
+      photo_at!("/イベント/花火", "new.jpg", Time.utc(2025, 8, 1, 10)) # 最新 = 孫のカバー
+      photo_at!("/イベント", "direct.jpg", Time.utc(2025, 1, 1, 10))   # 親カバーはこちらに選び直される
+
+      login_as(a)
+      get "/api/v1/folders", params: { path: "/" }
+      child = response.parsed_body["folders"].find { |f| f["name"] == "イベント" }
+
+      expect(Time.zone.parse(child["latest_taken_at"])).to eq(Time.utc(2025, 8, 1, 10))
+    end
+
+    it "restricted な配下の写真の日時は非メンバーに出さない (漏洩ガード)" do
+      photo_at!("/町", "pub.jpg", Time.utc(2025, 1, 1, 10))
+      photo_at!("/町/秘蔵", "sec.jpg", Time.utc(2025, 8, 1, 10))
+      FolderOwner.create!(folder_path: "/町/秘蔵", user: a)
+      AccessRule.create!(folder_path: "/町/秘蔵", mode: "restricted").access_rule_members.create!(user: a)
+
+      login_as(outsider)
+      get "/api/v1/folders", params: { path: "/" }
+      child = response.parsed_body["folders"].find { |f| f["name"] == "町" }
+
+      expect(Time.zone.parse(child["latest_taken_at"])).to eq(Time.utc(2025, 1, 1, 10))
+    end
+  end
+
   describe "カバー写真の選択 (一括ロード化後のセマンティクス)" do
     def photo_with_image!(path, file, taken_at, user: a)
       p = Photo.create!(user: user, folder_path: path, file_name: file, title: file,

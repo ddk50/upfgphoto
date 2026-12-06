@@ -28,6 +28,7 @@ module Api
               end
               { name: c.name, sub: (sub_segments + [ c.name ]).join("/"),
                 photo_count: c.photo_count, cover_url: cover_url(cover),
+                latest_taken_at: c.cover_photo&.taken_at,
                 subfolder_count: grandchildren.size,
                 subfolders: grandchildren.first(4).map do |g|
                   { name: g.name, sub: (sub_segments + [ c.name, g.name ]).join("/"),
