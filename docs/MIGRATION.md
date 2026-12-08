@@ -172,8 +172,11 @@ journalctl -t uprun_app --since today -o cat | grep '"status":5'        # 500 �
 
 - 公開 = https-portal の `DOMAINS` を `uprun_app` に向けて再作成（DNS は旧来どおり takaha.si を指しており変更不要）
 - **ロールバック**: 旧システムへの切り戻しは**不可**（2026-12-05 に全数検査のうえ旧 `data/prod` と旧コンテナ・イメージを削除済み）。
-  旧写真は手元 PC の `D:\uprun_backup` にのみ残る。新 uprun 側の障害は ETL の再実行（入力は D: から戻す）で復旧する
-- **バックアップ**: 旧本番の `data/`（135GB）・`db/`・各 compose / 設定は 2026-12-05 時点で手元 PC の `D:\uprun_backup` に取得済み
+  旧写真は NAS の `/uprun_backup/legacy-upfgphoto-backup.tar.gz` にのみ残る（下記）。新 uprun 側の障害は §7 の定期バックアップから復元する
+- **バックアップ**: 旧本番の `data/`（135GB）・`db/`・各 compose / 設定は 2026-12-05 時点で手元 PC の `D:\uprun_backup` に取得し、
+  2026-12-07 に tar.gz 1 本にまとめて NAS の `/uprun_backup/legacy-upfgphoto-backup.tar.gz`（143,104,991,247 バイト、
+  sha256 `762e9bdc35fb97d422a4ff4fcf4bf11a33c5d78543a23854d43766a82f97daaa`、展開すると `uprun_backup/{configs,data,db}`）へ移した。
+  D: 側は NAS のスナップショットに入ったのを確認して 2026-12-08 に削除済み
 - [x] 旧 `~/repos/upfgphoto/data/prod`（135GB）と旧 uprun コンテナ・イメージを削除（2026-12-05。事前に ActiveStorage 27,599 件をチェックサムで全数検査し全一致。空き 61GB → 196GB）
 - [x] 定期バックアップ（DB と写真実体を毎日自宅の NAS へ。2026-12-06, ADR-029 / §7）
 
@@ -187,6 +190,7 @@ journalctl -t uprun_app --since today -o cat | grep '"status":5'        # 500 �
 | `/uprun_backup/db/uprun_production.sql.gz` | DB 全体の mysqldump（毎回上書き） |
 | `/uprun_backup/storage/` | 写真実体 `data/storage`（variant 込み。`--delete` しないので本番で消えたファイルも残る） |
 | `/uprun_backup/LAST_SUCCESS` | 最後に最後まで成功した日時 |
+| `/uprun_backup/legacy-upfgphoto-backup.tar.gz` | 旧 upfgphoto の控え（切替時点・固定。§6 参照。定期バックアップは触らない） |
 
 - dev 側: スクリプトは `~/bin/uprun-backup`（リポジトリの `bin/backup-pull` のコピー。変えたら置き直す）、ログは `~/uprun-backup.log`。
   鍵は `~/.ssh/uprun_backup_ed25519`。`~/.config/uprun-backup/discord_webhook` に Webhook URL を置けば成否を Discord に投稿する
