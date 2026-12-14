@@ -11,7 +11,7 @@
 - ETL 本番実行済み（写真 26,684 枚 / 欠損 0 / 件数突合 4/4 OK）。**デプロイは毎日 04:30 JST に自動**: `.github/workflows/deploy.yml` が、前回デプロイ以降に CI 通過済みのコミットが master に入っていればサーバの `bin/deploy` を実行し、結果を Discord に投稿する（変更なしの日は何もしない。急ぐときは Actions の Deploy を手動実行）。手動で出すときもサーバ上で `~/repos/uprun/bin/deploy`（compose で直接作り直すと、https-portal が旧コンテナの IP を掴んだまま 502 になる）
 - ゴミ箱の日次パージは ubuntu の crontab（4:00 JST）、結果は Discord Webhook に投稿（ADR-022 追補）
 - バックアップは自宅の dev.tertes.net が毎日 04:10 JST に pull（`bin/backup-pull` → `bin/backup-serve`）。保存先 `/uprun_backup` は NAS で、世代は NAS の btrfs スナップショット（05:00 JST）。手順・復元は `docs/MIGRATION.md` §7（ADR-029）
-- 運用手順は `docs/MIGRATION.md`。旧システムへの切り戻しは不可（旧データ・旧コンテナは削除済み。旧写真の控えは手元 PC の `D:\uprun_backup` のみ）
+- 運用手順は `docs/MIGRATION.md`。旧システムへの切り戻しは不可（旧データ・旧コンテナは削除済み。旧写真の控えは NAS の `/uprun_backup/legacy-upfgphoto-backup.tar.gz` のみ。`docs/MIGRATION.md` §6）
 
 **残タスク**:
 1. 最初の admin の Google 紐付け（`docs/MIGRATION.md` §5 のブートストラップ手順）と切替後の動作確認チェックリスト
